@@ -1,0 +1,127 @@
+import sqlite3
+from datetime import datetime
+
+import backend.database as db
+from flask import jsonify, request
+from flask_login import current_user
+
+from . import bp
+
+
+def _parse_scheduled_at(value):
+    if not isinstance(value, str):
+        return None
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M"):
+        try:
+            return datetime.strptime(value, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+@bp.route("/visits", methods=["POST"])
+def create_visit():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("buyer"):
+        return jsonify({"error": "Only buyers can book visits"}), 403
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Missing JSON body"}), 400
+
+    try:
+        property_id = int(data.get("property_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "property_id must be an integer"}), 400
+
+    scheduled = _parse_scheduled_at(data.get("scheduled_at"))
+    if scheduled is None:
+        return jsonify({"error": "scheduled_at must be 'YYYY-MM-DD HH:MM'"}), 400
+    if scheduled <= datetime.now():
+        return jsonify({"error": "scheduled_at must be in the future"}), 400
+
+    if db.fetch_property(property_id) is None:
+        return jsonify({"error": "Property not found"}), 404
+
+    agent_id = db.get_active_agent_for_property(property_id)
+    if agent_id is None:
+        return jsonify({"error": "No agent assigned to this property"}), 409
+
+    try:
+        visit_id = db.create_visit(
+            property_id=property_id,
+            client_id=int(current_user.id),
+            assigned_agent_id=agent_id,
+            scheduled_at=scheduled.strftime("%Y-%m-%d %H:%M"),
+            note=(data.get("note") or "").strip() or None,
+        )
+    except sqlite3.IntegrityError:
+        return jsonify({
+            "error": "That time slot conflicts with an existing visit "
+                     "(same property, client, or agent)."
+        }), 409
+
+    return jsonify(db.fetch_visit(visit_id)), 201
+
+
+@bp.route("/visits/mine")
+def my_visits():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    return jsonify(db.list_visits_for_client(int(current_user.id)))
+
+
+@bp.route("/agent/visits")
+def agent_visits():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("agent"):
+        return jsonify({"error": "Agent access required"}), 403
+    return jsonify(db.list_visits_for_agent(int(current_user.id)))
+
+
+@bp.route("/admin/visits")
+def admin_visits():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("admin"):
+        return jsonify({"error": "Administrator access required"}), 403
+    return jsonify(db.list_all_visits())
+
+
+@bp.route("/visits/<int:visit_id>", methods=["PATCH"])
+def update_visit_status(visit_id):
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or "status" not in data:
+        return jsonify({"error": "Missing 'status' field"}), 400
+
+    visit = db.fetch_visit(visit_id)
+    if visit is None:
+        return jsonify({"error": "Visit not found"}), 404
+
+    is_admin = current_user.has_role("admin")
+    is_assigned_agent = (
+        current_user.has_role("agent")
+        and visit["assigned_agent_id"] == int(current_user.id)
+    )
+    if not (is_admin or is_assigned_agent):
+        return jsonify({"error": "Not authorized to modify this visit"}), 403
+
+    try:
+        old = db.set_visit_status(visit_id, data["status"], int(current_user.id))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    return jsonify({"visit_id": visit_id, "old_status": old,
+                    "new_status": data["status"]}), 200
+
+
+@bp.route("/notifications")
+def my_notifications():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    return jsonify(db.list_notifications_for_user(int(current_user.id)))

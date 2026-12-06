@@ -5,3 +5,4 @@ bp = Blueprint("api", __name__)
 from . import properties
 from . import auth
 from . import agents
+from . import visits
