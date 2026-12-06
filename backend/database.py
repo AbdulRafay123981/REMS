@@ -21,6 +21,7 @@ def db_init():
     finally:
         connection.close()
 
+
 def _fetch_user(query, value):
     connection = get_connection()
     connection.row_factory = sqlite3.Row
@@ -60,6 +61,28 @@ def fetch_user_by_email(email):
     )
 
 
+def fetch_users_by_role(role):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+
+    try:
+        rows = connection.execute(
+            """
+            SELECT u.user_id, u.full_name, u.email
+            FROM users u
+            JOIN user_roles ur ON ur.user_id = u.user_id
+            WHERE ur.role = ? AND u.is_active = 1
+            ORDER BY u.full_name
+            """,
+            (role,),
+        ).fetchall()
+
+        return [dict(row) for row in rows]
+
+    finally:
+        connection.close()
+
+
 def create_user(full_name, email, password_hash):
     connection = get_connection()
 
@@ -91,6 +114,7 @@ def create_user(full_name, email, password_hash):
 
     finally:
         connection.close()
+
 
 def fetch_table(table_name):
     connection = get_connection()
@@ -189,20 +213,24 @@ def insert_property(data):
         cursor = connection.execute(
             """
             INSERT INTO properties (
-                owner_id, title, property_type, listing_type,
-                price, price_period, address, city
+                owner_id, created_by, title, description,
+                property_type, listing_type, price, price_period,
+                address, city, status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 data["owner_id"],
+                data["created_by"],
                 data["title"],
+                data.get("description"),
                 data["property_type"],
                 data["listing_type"],
                 data["price"],
                 data.get("price_period"),
                 data["address"],
                 data["city"],
+                data.get("status", "available"),
             ),
         )
 
@@ -232,6 +260,7 @@ def update_property(property_id, data):
         "postal_code",
         "latitude",
         "longitude",
+        "status",
     )
 
     fields = [field for field in data if field in allowed_fields]

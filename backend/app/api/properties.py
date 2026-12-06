@@ -1,9 +1,25 @@
 import sqlite3
+from functools import wraps
 
 import backend.database as db
 from flask import jsonify, request
+from flask_login import current_user
 
 from . import bp
+
+
+def admin_required(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        if not current_user.is_authenticated:
+            return jsonify({"error": "Authentication required"}), 401
+
+        if not current_user.has_role("admin"):
+            return jsonify({"error": "Administrator access required"}), 403
+
+        return function(*args, **kwargs)
+
+    return wrapper
 
 
 @bp.route("/properties")
@@ -69,6 +85,7 @@ def get_property(property_id):
 
 
 @bp.route("/properties", methods=["POST"])
+@admin_required
 def create_property():
 
     required_fields = [
@@ -120,6 +137,13 @@ def create_property():
     ):
         return jsonify({"error": "Invalid owner ID"}), 400
 
+    owner = db.fetch_user_by_id(data["owner_id"])
+
+    if owner is None or "owner" not in owner["roles"]:
+        return jsonify({"error": "Selected user is not a registered owner"}), 400
+
+    data["created_by"] = int(current_user.id)
+
     for field in ("title", "address", "city"):
         if not isinstance(data[field], str) or not data[field].strip():
             return jsonify({"error": f"Invalid {field}"}), 400
@@ -145,6 +169,7 @@ def create_property():
 
 
 @bp.route("/properties/<int:property_id>", methods=["PATCH"])
+@admin_required
 def update_property(property_id):
     allowed_fields = {
         "title",
@@ -164,7 +189,19 @@ def update_property(property_id):
         "postal_code",
         "latitude",
         "longitude",
+        "status",
     }
+
+    allowed_statuses = (
+        "draft",
+        "available",
+        "pending",
+        "under_offer",
+        "under_contract",
+        "sold",
+        "rented",
+        "archived",
+    )
 
     property = db.fetch_property(property_id)
 
@@ -205,6 +242,9 @@ def update_property(property_id):
 
     if updated_data["listing_type"] not in ("sale", "rent"):
         return jsonify({"error": "Unknown listing type"}), 400
+
+    if "status" in updated_data and updated_data["status"] not in allowed_statuses:
+        return jsonify({"error": "Invalid property status"}), 400
 
     if updated_data["listing_type"] == "rent":
         if updated_data.get("price_period") not in (
@@ -266,6 +306,7 @@ def update_property(property_id):
 
 
 @bp.route("/properties/<int:property_id>", methods=["DELETE"])
+@admin_required
 def delete_property(property_id):
     deleted = db.delete_property(property_id)
 
@@ -273,3 +314,10 @@ def delete_property(property_id):
         return jsonify({"error": "Property not found"}), 404
 
     return jsonify({"message": "Property deleted successfully"}), 200
+
+
+@bp.route("/admin/owners")
+@admin_required
+def get_owners():
+    owners = db.fetch_users_by_role("owner")
+    return jsonify(owners)
