@@ -3,6 +3,11 @@
   const message = document.querySelector("#admin-message");
   const modal = document.querySelector("#ov");
   const modalBody = document.querySelector("#mb");
+  const searchInput = document.querySelector("#property-search");
+  const statusFilter = document.querySelector("#status-filter");
+
+  let allProperties = [];
+  let allOwners = [];
 
   function showMessage(text, isError = false) {
     message.textContent = text;
@@ -37,37 +42,97 @@
     );
   }
 
-  function renderProperties(properties, owners) {
+  function updateStatistics(properties) {
+    const count = (statuses) =>
+      properties.filter((property) =>
+        statuses.includes(String(property.status).toLowerCase()),
+      ).length;
+
+    document.querySelector("#stat-total").textContent = properties.length;
+    document.querySelector("#stat-available").textContent = count([
+      "available",
+    ]);
+    document.querySelector("#stat-progress").textContent = count([
+      "pending",
+      "under_offer",
+      "under_contract",
+    ]);
+    document.querySelector("#stat-completed").textContent = count([
+      "sold",
+      "rented",
+    ]);
+  }
+
+  function renderProperties() {
+    const query = searchInput.value.trim().toLowerCase();
+    const selectedStatus = statusFilter.value;
+
+    const ownerMap = new Map(
+      allOwners.map((owner) => [owner.user_id, owner.full_name]),
+    );
+
+    const filtered = allProperties.filter((property) => {
+      const owner = ownerMap.get(property.owner_id) || "Unknown owner";
+
+      const searchableText = [
+        property.title,
+        owner,
+        property.address,
+        property.city,
+        property.status,
+        property.property_type,
+        property.listing_type,
+        property.price,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      const matchesSearch = searchableText.includes(query);
+      const matchesStatus =
+        !selectedStatus || property.status === selectedStatus;
+
+      return matchesSearch && matchesStatus;
+    });
+
     table.replaceChildren();
 
-    if (properties.length === 0) {
+    if (filtered.length === 0) {
       const row = document.createElement("tr");
-      const cell = createCell("No properties found.");
+      const cell = createCell("No properties match your search.");
       cell.colSpan = 6;
       row.appendChild(cell);
       table.appendChild(row);
-      return;
     }
 
-    const ownerMap = new Map(
-      owners.map((owner) => [owner.user_id, owner.full_name]),
-    );
-
-    properties.forEach((property) => {
+    filtered.forEach((property) => {
       const row = document.createElement("tr");
 
       row.appendChild(createCell(property.title));
+
       row.appendChild(
         createCell(ownerMap.get(property.owner_id) || "Unknown owner"),
       );
+
       row.appendChild(createCell(`${property.address}, ${property.city}`));
+
       row.appendChild(createCell(formatPrice(property.price)));
-      row.appendChild(createCell(property.status));
+
+      const statusCell = document.createElement("td");
+      const statusBadge = document.createElement("span");
+      const normalizedStatus = String(property.status || "unknown")
+        .toLowerCase()
+        .replaceAll(" ", "_");
+
+      statusBadge.className = `property-status status-${normalizedStatus}`;
+      statusBadge.textContent = normalizedStatus.replaceAll("_", " ");
+      statusCell.appendChild(statusBadge);
+      row.appendChild(statusCell);
 
       const actions = document.createElement("td");
 
       const editButton = document.createElement("button");
       editButton.type = "button";
+      editButton.className = "admin-edit-btn";
       editButton.textContent = "Edit";
       editButton.addEventListener("click", () => {
         openEditProperty(property);
@@ -75,20 +140,20 @@
 
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
+      deleteButton.className = "admin-delete-btn";
       deleteButton.textContent = "Delete";
-      deleteButton.style.marginLeft = "6px";
-      deleteButton.style.background = "#c0503a";
-      deleteButton.style.color = "#fff";
-
       deleteButton.addEventListener("click", () => {
         deleteProperty(property);
       });
 
       actions.append(editButton, deleteButton);
       row.appendChild(actions);
-
       table.appendChild(row);
     });
+
+    showMessage(
+      `Showing ${filtered.length} of ${allProperties.length} properties.`,
+    );
   }
 
   async function loadProperties() {
@@ -108,8 +173,11 @@
         REMSApi.get("/api/admin/owners"),
       ]);
 
-      renderProperties(properties, owners);
-      showMessage(`${properties.length} properties loaded.`);
+      allProperties = properties;
+      allOwners = owners;
+
+      updateStatistics(allProperties);
+      renderProperties();
     } catch (error) {
       console.error("Failed to load admin properties:", error);
       showMessage(error.message || "Failed to load properties.", true);
@@ -122,13 +190,13 @@
     const ownerOptions = owners
       .map(
         (owner) => `
-      <option
-        value="${owner.user_id}"
-        ${owner.user_id === property?.owner_id ? "selected" : ""}
-      >
-        ${escapeHTML(owner.full_name)}
-      </option>
-    `,
+          <option
+            value="${owner.user_id}"
+            ${owner.user_id === property?.owner_id ? "selected" : ""}
+          >
+            ${escapeHTML(owner.full_name)}
+          </option>
+        `,
       )
       .join("");
 
@@ -146,13 +214,13 @@
     const statusOptions = statuses
       .map(
         (status) => `
-      <option
-        value="${status}"
-        ${status === property?.status ? "selected" : ""}
-      >
-        ${status.replaceAll("_", " ")}
-      </option>
-    `,
+          <option
+            value="${status}"
+            ${status === property?.status ? "selected" : ""}
+          >
+            ${status.replaceAll("_", " ")}
+          </option>
+        `,
       )
       .join("");
 
@@ -160,7 +228,6 @@
       <h3>${isEditing ? "Edit Property" : "Add Property"}</h3>
 
       <form id="property-form">
-
         ${
           isEditing
             ? `
@@ -270,7 +337,6 @@
             ${isEditing ? "Save Changes" : "Create Property"}
           </button>
         </div>
-
       </form>
     `;
 
@@ -370,7 +436,6 @@
       showMessage("Loading property details...");
 
       const owners = await REMSApi.get("/api/admin/owners");
-
       renderPropertyForm(property, owners);
     } catch (error) {
       console.error("Failed to open property editor:", error);
@@ -387,7 +452,6 @@
 
     try {
       await REMSApi.delete(`/api/properties/${property.property_id}`);
-
       await loadProperties();
       showMessage("Property deleted successfully!");
     } catch (error) {
@@ -395,6 +459,9 @@
       showMessage(error.message || "Could not delete property.", true);
     }
   }
+
+  searchInput.addEventListener("input", renderProperties);
+  statusFilter.addEventListener("change", renderProperties);
 
   document
     .querySelector("#add-property")
