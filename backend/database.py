@@ -306,6 +306,247 @@ def delete_property(property_id):
     return cursor.rowcount > 0
 
 
+# ---------------------------------------------------------------------------
+# Sprint 3: agent assignments, visits, notifications
+# ---------------------------------------------------------------------------
+
+VALID_VISIT_TRANSITIONS = {
+    "pending": {"approved", "rescheduled", "cancelled"},
+    "approved": {"completed", "cancelled", "rescheduled"},
+    "rescheduled": {"approved", "cancelled"},
+    "completed": set(),
+    "cancelled": set(),
+}
+
+
+def assign_agent(agent_id, property_id, assigned_by):
+    """Insert an active agent->property assignment. Raises sqlite3.IntegrityError on duplicate."""
+    connection = get_connection()
+    try:
+        cursor = connection.execute(
+            """
+            INSERT INTO agent_assignments (agent_id, property_id, assigned_by)
+            VALUES (?, ?, ?)
+            """,
+            (agent_id, property_id, assigned_by),
+        )
+        connection.commit()
+        return cursor.lastrowid
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def unassign_agent(assignment_id):
+    """Soft-unassign: sets unassigned_at if still active. Returns True if a row changed."""
+    connection = get_connection()
+    try:
+        cursor = connection.execute(
+            """
+            UPDATE agent_assignments
+            SET unassigned_at = CURRENT_TIMESTAMP
+            WHERE assignment_id = ? AND unassigned_at IS NULL
+            """,
+            (assignment_id,),
+        )
+        connection.commit()
+        return cursor.rowcount > 0
+    finally:
+        connection.close()
+
+
+def list_agent_assignments(property_id=None):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        query = """
+            SELECT aa.assignment_id, aa.agent_id, aa.property_id,
+                   aa.assigned_at, aa.unassigned_at,
+                   u.full_name AS agent_name,
+                   p.title AS property_title
+            FROM agent_assignments aa
+            JOIN users u ON u.user_id = aa.agent_id
+            JOIN properties p ON p.property_id = aa.property_id
+            WHERE aa.unassigned_at IS NULL
+        """
+        params = ()
+        if property_id is not None:
+            query += " AND aa.property_id = ?"
+            params = (property_id,)
+        query += " ORDER BY aa.assigned_at DESC"
+        return [dict(row) for row in connection.execute(query, params).fetchall()]
+    finally:
+        connection.close()
+
+
+def get_active_agent_for_property(property_id):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        row = connection.execute(
+            """
+            SELECT agent_id FROM agent_assignments
+            WHERE property_id = ? AND unassigned_at IS NULL
+            ORDER BY assigned_at DESC LIMIT 1
+            """,
+            (property_id,),
+        ).fetchone()
+        return row["agent_id"] if row else None
+    finally:
+        connection.close()
+
+
+def create_visit(property_id, client_id, assigned_agent_id, scheduled_at, note):
+    connection = get_connection()
+    try:
+        cursor = connection.execute(
+            """
+            INSERT INTO visits
+                (property_id, client_id, assigned_agent_id, scheduled_at, note)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (property_id, client_id, assigned_agent_id, scheduled_at, note),
+        )
+        visit_id = cursor.lastrowid
+        _insert_notification(
+            connection,
+            user_id=assigned_agent_id,
+            notification_type="visit",
+            title="New visit request",
+            message=f"A visit was requested for {scheduled_at}.",
+            related_entity_type="visit",
+            related_entity_id=visit_id,
+        )
+        connection.commit()
+        return visit_id
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def fetch_visit(visit_id):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        row = connection.execute(
+            "SELECT * FROM visits WHERE visit_id = ?", (visit_id,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def list_visits_for_client(client_id):
+    return _list_visits("client_id", client_id)
+
+
+def list_visits_for_agent(agent_id):
+    return _list_visits("assigned_agent_id", agent_id)
+
+
+def list_all_visits():
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            "SELECT * FROM visits ORDER BY scheduled_at DESC"
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def _list_visits(column, value):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            f"SELECT * FROM visits WHERE {column} = ? ORDER BY scheduled_at DESC",
+            (value,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def set_visit_status(visit_id, new_status, actor_id):
+    """Applies a status transition, writes a notification to the client, returns old status.
+
+    Raises ValueError on illegal transition; returns None if visit missing.
+    """
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        row = connection.execute(
+            "SELECT * FROM visits WHERE visit_id = ?", (visit_id,)
+        ).fetchone()
+        if row is None:
+            return None
+
+        current = row["status"]
+        if new_status not in VALID_VISIT_TRANSITIONS.get(current, set()):
+            raise ValueError(
+                f"Cannot transition visit from {current!r} to {new_status!r}"
+            )
+
+        connection.execute(
+            """
+            UPDATE visits
+            SET status = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE visit_id = ?
+            """,
+            (new_status, visit_id),
+        )
+        _insert_notification(
+            connection,
+            user_id=row["client_id"],
+            notification_type="visit",
+            title=f"Visit {new_status}",
+            message=f"Your visit on {row['scheduled_at']} is now {new_status}.",
+            related_entity_type="visit",
+            related_entity_id=visit_id,
+        )
+        connection.commit()
+        return current
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def _insert_notification(connection, user_id, notification_type, title, message,
+                         related_entity_type=None, related_entity_id=None):
+    if user_id is None:
+        return
+    connection.execute(
+        """
+        INSERT INTO notifications
+            (user_id, notification_type, title, message,
+             related_entity_type, related_entity_id)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (user_id, notification_type, title, message,
+         related_entity_type, related_entity_id),
+    )
+
+
+def list_notifications_for_user(user_id):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC",
+            (user_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
 if __name__ == "__main__":
     db_init()
     print(fetch_table("properties"))
