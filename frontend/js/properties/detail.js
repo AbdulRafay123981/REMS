@@ -185,9 +185,7 @@ function renderProperty(property) {
     );
 
   detail.querySelector("#schedule-visit")
-    .addEventListener("click", () =>
-      alert("Visit scheduling will be integrated later.")
-    );
+    .addEventListener("click", () => openScheduleVisit(property));
 
   detail.querySelector("#buy-now")
     .addEventListener("click", () =>
@@ -215,6 +213,63 @@ async function loadProperty() {
       </div>
     `;
   }
+}
+
+function openScheduleVisit(property) {
+  const overlay = document.querySelector("#ov");
+  const body = document.querySelector("#mb");
+
+  if (!overlay || !body) {
+    alert("Visit scheduling UI is unavailable on this page.");
+    return;
+  }
+
+  body.innerHTML = `
+    <h3>Schedule Visit</h3>
+    <label>Date and time</label>
+    <input id="visit-when" type="datetime-local">
+    <label>Note (optional)</label>
+    <textarea id="visit-note" rows="2"></textarea>
+    <div class="err" id="visit-error"></div>
+    <div class="row">
+      <button type="button" id="visit-cancel">Cancel</button>
+      <button type="button" id="visit-submit"
+              style="background:var(--gold);color:var(--navy)">Request Visit</button>
+    </div>
+  `;
+  overlay.classList.add("on");
+
+  document.querySelector("#visit-cancel").addEventListener("click", () => {
+    overlay.classList.remove("on");
+  });
+
+  document.querySelector("#visit-submit").addEventListener("click", async () => {
+    const button = document.querySelector("#visit-submit");
+    const errorBox = document.querySelector("#visit-error");
+    const when = document.querySelector("#visit-when").value;
+    const note = document.querySelector("#visit-note").value.trim();
+
+    errorBox.textContent = "";
+    if (!when) {
+      errorBox.textContent = "Choose a date and time.";
+      return;
+    }
+
+    button.disabled = true;
+    try {
+      await REMSApi.post("/api/visits", {
+        property_id: property.property_id,
+        scheduled_at: when.replace("T", " ").slice(0, 16),
+        note,
+      });
+      overlay.classList.remove("on");
+      alert("Visit requested. An agent will confirm shortly.");
+    } catch (error) {
+      errorBox.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 loadProperty();
