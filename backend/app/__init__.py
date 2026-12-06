@@ -7,6 +7,7 @@ from flask_login import LoginManager, UserMixin
 from backend import database
 
 
+
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
 app = Flask(
