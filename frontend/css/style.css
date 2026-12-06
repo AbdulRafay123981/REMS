@@ -757,3 +757,18 @@ td {
     font-size: 20px;
   }
 }
+
+#mb {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+#mb textarea {
+  width: 100%;
+  padding: 9px;
+  border-radius: 10px;
+  border: 0;
+  margin-bottom: 12px;
+  font-family: inherit;
+  resize: vertical;
+}
