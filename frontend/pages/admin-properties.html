@@ -141,6 +141,27 @@
       <p>Property management made simpler.</p>
     </footer>
 
+    <section class="admin-listings">
+      <div class="listings-heading">
+        <div>
+          <h2>Visits</h2>
+          <p>Approve, reschedule, or complete property visits.</p>
+        </div>
+      </div>
+      <div id="visit-message" class="admin-message"></div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>PROPERTY</th><th>CLIENT</th><th>WHEN</th>
+              <th>STATUS</th><th>ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="visit-table"></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Existing modal -->
     <div id="ov">
       <div id="mb"></div>
@@ -152,5 +173,6 @@
     <script src="/js/core/api.js"></script>
     <script src="/js/core/auth.js"></script>
     <script src="/js/admin/properties.js"></script>
+    <script src="/js/admin/visits.js"></script>
   </body>
 </html>
