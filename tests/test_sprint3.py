@@ -1,0 +1,250 @@
+import sqlite3
+
+import pytest
+from werkzeug.security import generate_password_hash
+
+import backend.database as db
+from backend.app import app
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    test_db = tmp_path / "rems.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+    monkeypatch.setattr(db, "get_connection", lambda: _conn(test_db))
+    db.db_init()
+
+    _seed(test_db)
+
+    app.config["TESTING"] = True
+    app.config["WTF_CSRF_ENABLED"] = False
+    with app.test_client() as c:
+        yield c
+
+
+def _conn(path):
+    connection = sqlite3.connect(path)
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def _seed(path):
+    connection = _conn(path)
+    pw = generate_password_hash("password123")
+    connection.executemany(
+        "INSERT INTO users (user_id, full_name, email, password_hash) VALUES (?, ?, ?, ?)",
+        [
+            (1, "Admin", "admin@t.com", pw),
+            (2, "Agent A", "agenta@t.com", pw),
+            (3, "Agent B", "agentb@t.com", pw),
+            (4, "Buyer", "buyer@t.com", pw),
+            (5, "Owner", "owner@t.com", pw),
+        ],
+    )
+    connection.executemany(
+        "INSERT INTO user_roles (user_id, role) VALUES (?, ?)",
+        [(1, "admin"), (2, "agent"), (3, "agent"), (4, "buyer"), (5, "owner")],
+    )
+    connection.execute(
+        """
+        INSERT INTO properties
+            (property_id, owner_id, created_by, title, property_type,
+             listing_type, price, address, city)
+        VALUES (1, 5, 1, 'Test House', 'residential', 'sale', 1000000,
+                '1 Test St', 'Lahore')
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO properties
+            (property_id, owner_id, created_by, title, property_type,
+             listing_type, price, address, city)
+        VALUES (2, 5, 1, 'Other House', 'residential', 'sale', 2000000,
+                '2 Test St', 'Lahore')
+        """
+    )
+    connection.commit()
+    connection.close()
+
+
+def _login(client, email):
+    resp = client.post("/api/login", json={"email": email, "password": "password123"})
+    assert resp.status_code == 200, resp.get_json()
+
+
+def _assign(client, agent_id, property_id):
+    return client.post("/api/admin/agents/assign",
+                       json={"agent_id": agent_id, "property_id": property_id})
+
+
+def _book(client, property_id, when="2099-01-01 10:00", note=""):
+    return client.post("/api/visits",
+                       json={"property_id": property_id,
+                             "scheduled_at": when, "note": note})
+
+
+# --- AC 1: assign / unassign, invalid role, duplicate -----------------------
+
+def test_assign_and_unassign(client):
+    _login(client, "admin@t.com")
+    resp = _assign(client, 2, 1)
+    assert resp.status_code == 201
+    aid = resp.get_json()["assignment_id"]
+
+    listed = client.get("/api/admin/agents/assignments?property_id=1").get_json()
+    assert len(listed) == 1 and listed[0]["agent_id"] == 2
+
+    assert client.delete(f"/api/admin/agents/assign/{aid}").status_code == 200
+    assert client.delete(f"/api/admin/agents/assign/{aid}").status_code == 404
+
+
+def test_assign_invalid_role(client):
+    _login(client, "admin@t.com")
+    assert _assign(client, 4, 1).status_code == 400  # buyer, not agent
+    assert _assign(client, 999, 1).status_code == 404
+
+
+def test_assign_duplicate(client):
+    _login(client, "admin@t.com")
+    assert _assign(client, 2, 1).status_code == 201
+    assert _assign(client, 2, 1).status_code == 409
+
+
+# --- AC 2: buyer booking, validation, status --------------------------------
+
+def test_book_visit_requires_buyer(client):
+    _login(client, "admin@t.com")
+    assert _book(client, 1).status_code == 403
+
+
+def test_book_visit_requires_agent_assigned(client):
+    _login(client, "buyer@t.com")
+    assert _book(client, 1).status_code == 409
+
+
+def test_book_visit_validation(client):
+    _login(client, "buyer@t.com")
+    assert client.post("/api/visits", json={"property_id": 1}).status_code == 400
+    assert _book(client, 1, when="2000-01-01 10:00").status_code == 400
+    assert _book(client, 999).status_code == 404
+
+
+def test_book_visit_success_status_pending(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    resp = _book(client, 1)
+    assert resp.status_code == 201
+    assert resp.get_json()["status"] == "pending"
+
+
+# --- AC 3: agent authorization + transitions --------------------------------
+
+def test_agent_cannot_modify_other_agents_visit(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    vid = _book(client, 1).get_json()["visit_id"]
+    client.get("/api/logout")
+
+    _login(client, "agentb@t.com")  # not assigned
+    assert client.patch(f"/api/visits/{vid}",
+                        json={"status": "approved"}).status_code == 403
+
+
+def test_agent_status_transitions(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    vid = _book(client, 1).get_json()["visit_id"]
+    client.get("/api/logout")
+
+    _login(client, "agenta@t.com")
+    assert client.patch(f"/api/visits/{vid}",
+                        json={"status": "completed"}).status_code == 400
+    assert client.patch(f"/api/visits/{vid}",
+                        json={"status": "approved"}).status_code == 200
+    assert client.patch(f"/api/visits/{vid}",
+                        json={"status": "cancelled"}).status_code == 200
+    assert client.patch(f"/api/visits/{vid}",
+                        json={"status": "approved"}).status_code == 400
+
+
+# --- AC 4: overlapping conflicts -------------------------------------------
+
+def test_overlap_property(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert _book(client, 1).status_code == 201
+    assert _book(client, 1).status_code == 409
+
+
+def test_overlap_client_across_properties(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    _assign(client, 2, 2)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert _book(client, 1).status_code == 201
+    assert _book(client, 2).status_code == 409
+
+
+def test_overlap_agent(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    _assign(client, 2, 2)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert _book(client, 1).status_code == 201
+    client.get("/api/logout")
+
+    # second buyer — seed on the fly
+    conn = db.get_connection()
+    conn.execute(
+        "INSERT INTO users (user_id, full_name, email, password_hash) VALUES (6, 'Buyer 2', 'buyer2@t.com', ?)",
+        (generate_password_hash("password123"),),
+    )
+    conn.execute("INSERT INTO user_roles (user_id, role) VALUES (6, 'buyer')")
+    conn.commit()
+    conn.close()
+
+    _login(client, "buyer2@t.com")
+    assert _book(client, 2).status_code == 409
+
+
+# --- AC 5: notifications ---------------------------------------------------
+
+def test_notifications_created_on_book_and_approve(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    vid = _book(client, 1).get_json()["visit_id"]
+    client.get("/api/logout")
+
+    _login(client, "agenta@t.com")
+    agent_notes = client.get("/api/notifications").get_json()
+    assert any(n["notification_type"] == "visit" for n in agent_notes)
+
+    client.patch(f"/api/visits/{vid}", json={"status": "approved"})
+    client.get("/api/logout")
+
+    _login(client, "buyer@t.com")
+    buyer_notes = client.get("/api/notifications").get_json()
+    assert any("approved" in n["title"] for n in buyer_notes)
+
+
+def test_invalid_booking_creates_no_notification(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    before = client.get("/api/notifications").get_json()
+    assert _book(client, 1, when="2000-01-01 10:00").status_code == 400
+    after = client.get("/api/notifications").get_json()
+    assert len(before) == len(after)
