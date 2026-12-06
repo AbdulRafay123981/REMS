@@ -33,32 +33,63 @@
 
   function render(visits) {
     table.replaceChildren();
-    visits.forEach((visit) => {
-      const row = document.createElement("tr");
-      [
-        `#${visit.property_id}`,
-        `#${visit.client_id}`,
-        visit.scheduled_at,
-        visit.status,
-      ].forEach((text) => {
-        const cell = document.createElement("td");
-        cell.textContent = text;
-        row.appendChild(cell);
-      });
 
-      const actions = document.createElement("td");
-      (NEXT_ACTIONS[visit.status] || []).forEach(([status, label]) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "admin-edit-btn";
-        btn.textContent = label;
-        btn.addEventListener("click", () => transition(visit.visit_id, status));
-        actions.appendChild(btn);
-      });
-      row.appendChild(actions);
+    // Empty state: prevents the headers from stretching awkwardly
+    if (visits.length === 0) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.textContent = "No visits scheduled yet.";
+      cell.style.padding = "25px 20px";
+      cell.style.fontWeight = "600";
+      cell.style.color = "#657381";
+      row.appendChild(cell);
       table.appendChild(row);
-    });
-    message.textContent = `${visits.length} visit(s).`;
+    } else {
+      visits.forEach((visit) => {
+        const row = document.createElement("tr");
+
+        // Property
+        const propCell = document.createElement("td");
+        propCell.textContent = `Property #${visit.property_id}`;
+        row.appendChild(propCell);
+
+        // Client
+        const clientCell = document.createElement("td");
+        clientCell.textContent = `Client #${visit.client_id}`;
+        row.appendChild(clientCell);
+
+        // When
+        const whenCell = document.createElement("td");
+        whenCell.textContent = visit.scheduled_at;
+        row.appendChild(whenCell);
+
+        // Status Badge
+        const statusCell = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = `property-status status-${visit.status}`;
+        badge.textContent = visit.status;
+        statusCell.appendChild(badge);
+        row.appendChild(statusCell);
+
+        // Actions
+        const actionsCell = document.createElement("td");
+        (NEXT_ACTIONS[visit.status] || []).forEach(([status, label]) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          // Reuse the existing admin button colors (green for edit, red for delete)
+          btn.className = status === "cancelled" ? "admin-delete-btn" : "admin-edit-btn";
+          btn.textContent = label;
+          btn.addEventListener("click", () => transition(visit.visit_id, status));
+          actionsCell.appendChild(btn);
+        });
+        row.appendChild(actionsCell);
+
+        table.appendChild(row);
+      });
+    }
+
+    message.textContent = `Showing ${visits.length} visit(s).`;
   }
 
   async function transition(visitId, status) {

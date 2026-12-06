@@ -1579,3 +1579,31 @@ td {
 .admin-table tbody tr {
   min-height: 75px;
 }
+
+/* =====================================================
+   VISITS SECTION REFINEMENT
+   ===================================================== */
+
+/* Add space between the Property Listing and Visits sections */
+.admin-listings + .admin-listings {
+  margin-top: 38px;
+}
+
+/* Status Badges for Visits */
+.property-status.status-approved, 
+.property-status.status-completed {
+  background: #e2f4ed;
+  color: #247a5b;
+}
+
+.property-status.status-cancelled {
+  background: #fbecea;
+  color: #b94e43;
+}
+
+/* Ensure buttons in the visits table have spacing */
+.admin-table td .admin-edit-btn,
+.admin-table td .admin-delete-btn {
+  margin-right: 6px;
+  margin-left: 0; /* Prevents the delete button from getting double margin */
+}
