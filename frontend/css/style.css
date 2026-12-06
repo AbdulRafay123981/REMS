@@ -772,3 +772,539 @@ td {
   font-family: inherit;
   resize: vertical;
 }
+
+/* =====================================================
+   9. ADMIN PROPERTY MANAGEMENT DASHBOARD
+   ===================================================== */
+
+.admin-page {
+  background: #f3f6f8;
+  min-height: 100vh;
+}
+
+/* Main layout */
+
+.admin-main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 42px 5%;
+}
+
+/* Page heading */
+
+.admin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.admin-eyebrow {
+  display: block;
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+
+.admin-heading h1 {
+  font: 400 clamp(34px, 4vw, 48px) var(--display);
+  color: var(--navy);
+  margin: 0;
+}
+
+.admin-heading p {
+  color: #718096;
+  margin: 8px 0 0;
+  font-size: 15px;
+}
+
+.admin-add-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--gold);
+  color: var(--navy);
+  padding: 13px 21px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 3px 8px rgba(15, 42, 68, 0.12);
+  transition: 0.2s ease;
+  white-space: nowrap;
+}
+
+.admin-add-btn:hover {
+  background: #f0d184;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 12px rgba(15, 42, 68, 0.15);
+}
+
+.admin-add-btn span {
+  font-size: 21px;
+  line-height: 1;
+}
+
+/* Overview cards */
+
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 38px;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  padding: 23px 20px;
+  border: 1px solid #e6ebef;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(15, 42, 68, 0.035);
+  min-width: 0;
+  transition: 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 18px rgba(15, 42, 68, 0.08);
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.navy-icon {
+  background: #e8eef4;
+  color: var(--navy);
+}
+
+.teal-icon {
+  background: #e2f4f0;
+  color: var(--teal);
+}
+
+.gold-icon {
+  background: #fbf3df;
+  color: #b68b28;
+}
+
+.blue-icon {
+  background: #e7eff8;
+  color: var(--blue);
+}
+
+.stat-card p {
+  color: #718096;
+  font-size: 13px;
+  margin: 0 0 5px;
+}
+
+.stat-card h2 {
+  color: var(--navy);
+  font-size: 28px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.stat-card span {
+  display: block;
+  color: #a0aab5;
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+/* Listings section */
+
+.admin-listings {
+  background: #fff;
+  border: 1px solid #e6ebef;
+  border-radius: 16px;
+  padding: 26px;
+  box-shadow: 0 3px 14px rgba(15, 42, 68, 0.035);
+}
+
+.listings-heading {
+  margin-bottom: 22px;
+}
+
+.listings-heading h2 {
+  font: 400 30px var(--display);
+  color: var(--navy);
+  margin: 0;
+}
+
+.listings-heading p {
+  color: #84909c;
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+
+/* Search and filters */
+
+.admin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.admin-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #dce3e9;
+  background: #fafcfd;
+  border-radius: 9px;
+  padding: 0 13px;
+  min-width: 0;
+}
+
+.admin-search span {
+  color: #84909c;
+  font-size: 23px;
+}
+
+.admin-search input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 12px 0;
+  font:
+    14px Lato,
+    sans-serif;
+  color: var(--navy);
+}
+
+.admin-search:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(42, 157, 143, 0.1);
+}
+
+.admin-toolbar select {
+  min-width: 165px;
+  padding: 12px;
+  border: 1px solid #dce3e9;
+  border-radius: 9px;
+  background: #fafcfd;
+  color: var(--navy);
+  font:
+    14px Lato,
+    sans-serif;
+  outline: none;
+}
+
+.admin-toolbar select:focus {
+  border-color: var(--teal);
+}
+
+/* Messages */
+
+.admin-message {
+  color: #718096;
+  font-size: 13px;
+  margin-bottom: 12px;
+  min-height: 16px;
+}
+
+/* Property table */
+
+.admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e6ebef;
+  border-radius: 11px;
+}
+
+.admin-table {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+  box-shadow: none;
+  background: #fff;
+}
+
+.admin-table th {
+  background: #f5f8fa;
+  color: #718096;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  padding: 16px 15px;
+  border-bottom: 1px solid #e6ebef;
+  white-space: nowrap;
+}
+
+.admin-table td {
+  padding: 17px 15px;
+  color: #435365;
+  font-size: 13px;
+  border-bottom: 1px solid #edf1f4;
+  vertical-align: middle;
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-table tbody tr:hover {
+  background: #fafcfd;
+}
+
+/* Action buttons */
+
+.admin-table button {
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: 0.15s ease;
+}
+
+.admin-table button:first-child {
+  background: #e6f2f0;
+  color: #247f75;
+}
+
+.admin-table button:first-child:hover {
+  background: var(--teal);
+  color: #fff;
+}
+
+.admin-table button:last-child {
+  background: #fbecea;
+  color: #b94e43;
+  margin-left: 5px;
+}
+
+.admin-table button:last-child:hover {
+  background: #c0503a;
+  color: #fff;
+}
+
+/* Footer */
+
+.admin-footer {
+  text-align: center;
+  padding: 25px 20px;
+  border-top: 1px solid #e3e9ed;
+  color: #84909c;
+}
+
+.admin-footer span {
+  font: 24px var(--display);
+  color: var(--navy);
+}
+
+.admin-footer p {
+  font-size: 12px;
+  margin: 5px 0 0;
+}
+
+/* Responsive layout */
+
+@media (max-width: 1050px) {
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-main {
+    padding: 32px 4%;
+  }
+}
+
+@media (max-width: 650px) {
+  .admin-main {
+    padding: 25px 16px;
+  }
+
+  .admin-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .admin-add-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .admin-stats {
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 15px 12px;
+    gap: 10px;
+  }
+
+  .stat-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 20px;
+  }
+
+  .stat-card h2 {
+    font-size: 23px;
+  }
+
+  .stat-card span {
+    font-size: 10px;
+  }
+
+  .admin-listings {
+    padding: 17px 12px;
+  }
+
+  .admin-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-toolbar select {
+    width: 100%;
+  }
+
+  #mid {
+    gap: 5px;
+  }
+
+  .pill {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+}
+
+.admin-page {
+  font-family: "Manrope", sans-serif !important;
+  font-weight: 500;
+  color: #24384b;
+}
+
+.admin-page p,
+.admin-page td,
+.admin-page th,
+.admin-page input,
+.admin-page select,
+.admin-page button,
+.admin-page span {
+  font-family: "Manrope", sans-serif;
+}
+
+.admin-heading h1,
+.listings-heading h2,
+.admin-footer span {
+  font-family: "Italiana", Georgia, serif;
+}
+
+/* Stronger visual hierarchy */
+
+.admin-eyebrow {
+  font-weight: 800;
+}
+
+.admin-heading p,
+.listings-heading p {
+  font-weight: 500;
+}
+
+.admin-add-btn {
+  font-weight: 700;
+}
+
+.stat-card p {
+  font-weight: 700;
+}
+
+.stat-card h2 {
+  font-weight: 800;
+}
+
+.stat-card span {
+  font-weight: 500;
+}
+
+.admin-table th {
+  font-weight: 800;
+}
+
+.admin-table td {
+  font-weight: 500;
+}
+
+.admin-table button {
+  font-weight: 700;
+}
+
+.admin-search input,
+.admin-toolbar select {
+  font-weight: 500;
+}
+
+.admin-page {
+  font-size: 16px !important;
+}
+
+.admin-page p,
+.admin-page td,
+.admin-page input,
+.admin-page select {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+}
+
+.admin-page .admin-heading p,
+.admin-page .listings-heading p {
+  font-size: 16px !important;
+}
+
+.admin-page .admin-eyebrow {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 2px;
+}
+
+.admin-page .stat-card p {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+.admin-page .stat-card h2 {
+  font-size: 30px !important;
+  font-weight: 800 !important;
+}
+
+.admin-page .stat-card span {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+.admin-page .admin-table th {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.7px;
+}
+
+.admin-page .admin-table td {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+
+.admin-page .admin-table button,
+.admin-page .admin-add-btn {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}

@@ -3,66 +3,150 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Urban Key - Admin Property Management</title>
+    <title>Urban Key - Property Management</title>
 
     <link
-      href="https://fonts.googleapis.com/css2?family=Italiana&family=Lato:wght@300;400;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/css/style.css" />
   </head>
 
-  <body>
+  <body class="admin-page">
     <header id="nav">
       <a class="logo" href="/properties" style="text-decoration: none">
         Urban Key
       </a>
 
       <div id="mid">
+        <a class="pill act" href="/admin/properties">Properties</a>
         <a class="pill" href="/properties">View Listings</a>
       </div>
 
       <div id="who">Loading...</div>
     </header>
 
-    <main class="wrap">
-      <div class="top">
+    <main class="admin-main">
+      <!-- Page heading -->
+      <section class="admin-heading">
         <div>
-          <h2>Property Management</h2>
-          <p>Manage property listings and ownership.</p>
+          <span class="admin-eyebrow">URBAN KEY / ADMINISTRATION</span>
+          <h1>Property Management</h1>
+          <p>Manage your property listings, owners and availability.</p>
         </div>
 
-        <button id="add-property">+ Add Property</button>
-      </div>
+        <button id="add-property" class="admin-add-btn">
+          <span>+</span> Add Property
+        </button>
+      </section>
 
-      <div id="admin-message"></div>
+      <!-- Dashboard overview -->
+      <section class="admin-stats">
+        <article class="stat-card">
+          <div class="stat-icon navy-icon">⌂</div>
+          <div>
+            <p>Total Properties</p>
+            <h2 id="stat-total">—</h2>
+            <span>All registered listings</span>
+          </div>
+        </article>
 
-      <div class="admin-table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Property</th>
-              <th>Owner</th>
-              <th>Location</th>
-              <th>Price</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
+        <article class="stat-card">
+          <div class="stat-icon teal-icon">✓</div>
+          <div>
+            <p>Available</p>
+            <h2 id="stat-available">—</h2>
+            <span>Ready for listing</span>
+          </div>
+        </article>
 
-          <tbody id="property-table">
-            <tr>
-              <td colspan="6">Loading properties...</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+        <article class="stat-card">
+          <div class="stat-icon gold-icon">◷</div>
+          <div>
+            <p>In Progress</p>
+            <h2 id="stat-progress">—</h2>
+            <span>Pending or under offer</span>
+          </div>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-icon blue-icon">⌑</div>
+          <div>
+            <p>Completed</p>
+            <h2 id="stat-completed">—</h2>
+            <span>Sold or rented</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Listings -->
+      <section class="admin-listings">
+        <div class="listings-heading">
+          <div>
+            <h2>Property Listings</h2>
+            <p>View and manage all properties on Urban Key.</p>
+          </div>
+        </div>
+
+        <div class="admin-toolbar">
+          <div class="admin-search">
+            <span>⌕</span>
+            <input
+              id="property-search"
+              type="search"
+              placeholder="Search properties, owners or locations..."
+            />
+          </div>
+
+          <select id="status-filter" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="available">Available</option>
+            <option value="pending">Pending</option>
+            <option value="under_offer">Under Offer</option>
+            <option value="under_contract">Under Contract</option>
+            <option value="sold">Sold</option>
+            <option value="rented">Rented</option>
+            <option value="archived">Archived</option>
+          </select>
+        </div>
+
+        <div id="admin-message" class="admin-message"></div>
+
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>PROPERTY</th>
+                <th>OWNER</th>
+                <th>LOCATION</th>
+                <th>PRICE</th>
+                <th>STATUS</th>
+                <th>ACTIONS</th>
+              </tr>
+            </thead>
+
+            <tbody id="property-table">
+              <tr>
+                <td colspan="6">Loading properties...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
 
+    <footer class="admin-footer">
+      <span>Urban Key</span>
+      <p>Property management made simpler.</p>
+    </footer>
+
+    <!-- Existing modal -->
     <div id="ov">
       <div id="mb"></div>
     </div>
 
+    <!-- Existing toast -->
     <div id="toast"></div>
 
     <script src="/js/core/api.js"></script>
