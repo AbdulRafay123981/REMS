@@ -125,3 +125,11 @@ def my_notifications():
     if not current_user.is_authenticated:
         return jsonify({"error": "Authentication required"}), 401
     return jsonify(db.list_notifications_for_user(int(current_user.id)))
+
+@bp.route("/notifications/read", methods=["PATCH"])
+def mark_notifications_read():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    db.mark_notifications_read(int(current_user.id))
+    return jsonify({"message": "Notifications marked as read"}), 200
+

@@ -547,6 +547,22 @@ def list_notifications_for_user(user_id):
     finally:
         connection.close()
 
+
+def mark_notifications_read(user_id):
+    connection = get_connection()
+    try:
+        connection.execute(
+            """
+            UPDATE notifications 
+            SET is_read = 1, read_at = CURRENT_TIMESTAMP 
+            WHERE user_id = ? AND is_read = 0
+            """,
+            (user_id,)
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
 if __name__ == "__main__":
     db_init()
     print(fetch_table("properties"))
