@@ -57,3 +57,9 @@ def list_assignments():
         except ValueError:
             return jsonify({"error": "property_id must be an integer"}), 400
     return jsonify(db.list_agent_assignments(property_id))
+
+@bp.route("/admin/agents")
+@admin_required
+def get_agents():
+    agents = db.fetch_users_by_role("agent")
+    return jsonify(agents)

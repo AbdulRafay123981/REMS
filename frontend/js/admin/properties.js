@@ -184,7 +184,7 @@
     }
   }
 
-  function renderPropertyForm(property, owners = []) {
+    function renderPropertyForm(property, owners = [], agents = [], currentAssignment = null) {
     const isEditing = property !== null;
 
     const ownerOptions = owners
@@ -219,6 +219,19 @@
             ${status === property?.status ? "selected" : ""}
           >
             ${status.replaceAll("_", " ")}
+          </option>
+        `,
+      )
+      .join("");
+
+          const agentOptions = agents
+      .map(
+        (agent) => `
+          <option
+            value="${agent.user_id}"
+            ${currentAssignment?.agent_id === agent.user_id ? "selected" : ""}
+          >
+            ${escapeHTML(agent.full_name)}
           </option>
         `,
       )
@@ -327,7 +340,11 @@
         }
 
         <div class="err" id="form-error"></div>
-
+                <label for="property-agent">Assigned Agent</label>
+        <select id="property-agent" name="agent_id">
+          <option value="" ${!currentAssignment ? "selected" : ""}>-- Unassigned --</option>
+          ${agentOptions}
+        </select>
         <div class="row">
           <button type="button" id="cancel-property">Cancel</button>
           <button
@@ -390,11 +407,38 @@
       submitButton.disabled = true;
       errorBox.textContent = "";
 
+            submitButton.disabled = true;
+      errorBox.textContent = "";
+
+      const selectedAgentId = formData.get("agent_id")
+        ? Number(formData.get("agent_id"))
+        : null;
+
       try {
+        let propId = property?.property_id;
+
         if (isEditing) {
-          await REMSApi.patch(`/api/properties/${property.property_id}`, data);
+          await REMSApi.patch(`/api/properties/${propId}`, data);
         } else {
-          await REMSApi.post("/api/properties", data);
+          const newProperty = await REMSApi.post("/api/properties", data);
+          propId = newProperty.property_id;
+        }
+
+        // Handle agent assignment changes
+        const oldAgentId = currentAssignment ? currentAssignment.agent_id : null;
+        
+        if (selectedAgentId !== oldAgentId) {
+          // Unassign old agent if one existed
+          if (currentAssignment) {
+            await REMSApi.delete(`/api/admin/agents/assign/${currentAssignment.assignment_id}`);
+          }
+          // Assign the new agent if one was selected
+          if (selectedAgentId) {
+            await REMSApi.post("/api/admin/agents/assign", {
+              agent_id: selectedAgentId,
+              property_id: propId,
+            });
+          }
         }
 
         modal.classList.remove("on");
@@ -413,21 +457,24 @@
     });
   }
 
-  async function openAddProperty() {
+   async function openAddProperty() {
     try {
-      showMessage("Loading owners...");
+      showMessage("Loading form data...");
 
-      const owners = await REMSApi.get("/api/admin/owners");
+      const [owners, agents] = await Promise.all([
+        REMSApi.get("/api/admin/owners"),
+        REMSApi.get("/api/admin/agents"),
+      ]);
 
       if (owners.length === 0) {
         showMessage("No registered owners found. Add an owner first.", true);
         return;
       }
 
-      renderPropertyForm(null, owners);
+      renderPropertyForm(null, owners, agents, null);
     } catch (error) {
-      console.error("Failed to load owners:", error);
-      showMessage(error.message || "Could not load owners.", true);
+      console.error("Failed to load form data:", error);
+      showMessage(error.message || "Could not load form data.", true);
     }
   }
 
@@ -435,8 +482,14 @@
     try {
       showMessage("Loading property details...");
 
-      const owners = await REMSApi.get("/api/admin/owners");
-      renderPropertyForm(property, owners);
+      const [owners, agents, assignments] = await Promise.all([
+        REMSApi.get("/api/admin/owners"),
+        REMSApi.get("/api/admin/agents"),
+        REMSApi.get(`/api/admin/agents/assignments?property_id=${property.property_id}`),
+      ]);
+
+      const currentAssignment = assignments.length > 0 ? assignments[0] : null;
+      renderPropertyForm(property, owners, agents, currentAssignment);
     } catch (error) {
       console.error("Failed to open property editor:", error);
       showMessage(error.message || "Could not open editor.", true);
