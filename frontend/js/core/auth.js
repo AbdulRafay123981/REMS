@@ -68,10 +68,11 @@
     } else if (user.roles.includes("agent")) {
       nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Agent Portal</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
-    } else {
+    }  else {
       // Buyers / Owners
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">Find a Home</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/favorites")}" href="/favorites">My Favorites ❤️</a>`;
+      nav.innerHTML += `<a class="pill ${isActive("/inbox")}" href="/inbox">Inbox 📬</a>`;
     }
     // ... rest of the function (Bell, Logout)
     // Billing is available to every signed-in role.

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Urban Key - My Inbox</title>
+  <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .inbox-container {
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    .inbox-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      border: 1px solid #edf1f4;
+    }
+    .inbox-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: #657381;
+    }
+    .inbox-msg {
+      background: #f8fafc;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .inbox-reply {
+      background: #e2f4ed;
+      padding: 15px;
+      border-radius: 8px;
+      border-left: 4px solid var(--teal);
+    }
+  </style>
+</head>
+<body>
+  <header id="nav">
+    <a class="logo" href="/properties" style="text-decoration:none">Urban Key</a>
+    <div id="mid"></div>
+    <div id="who">Loading...</div>
+  </header>
+
+  <main class="inbox-container">
+    <h1 style="font: 400 40px 'Italiana', serif; color: var(--navy); margin-bottom: 20px;">My Inbox</h1>
+    <div id="inbox-list">
+      <p>Loading messages...</p>
+    </div>
+  </main>
+
+  <script src="/js/core/api.js"></script>
+  <script src="/js/core/auth.js"></script>
+  <script>
+    const list = document.querySelector("#inbox-list");
+
+    async function loadInbox() {
+      try {
+        const user = await REMSAuth.refresh();
+        if (!user) {
+          window.location.assign("/login");
+          return;
+        }
+
+        const inquiries = await REMSApi.get("/api/buyer/inquiries");
+
+        if (inquiries.length === 0) {
+          list.innerHTML = "<p>You haven't sent any messages yet.</p>";
+          return;
+        }
+
+        list.innerHTML = inquiries.map(inq => `
+          <div class="inbox-card">
+            <div class="inbox-header">
+              <strong>${inq.property_title}</strong>
+              <span>${new Date(inq.created_at + "Z").toLocaleDateString()}</span>
+            </div>
+            <div class="inbox-msg">
+              <strong>You:</strong> ${inq.message}
+            </div>
+            ${inq.reply ? `
+              <div class="inbox-reply">
+                <strong>${inq.agent_name || 'Agent'} Replied:</strong> ${inq.reply}
+              </div>
+            ` : `
+              <p style="color: #84909c; font-size: 13px; font-style: italic;">Awaiting agent reply...</p>
+            `}
+          </div>
+        `).join("");
+      } catch (error) {
+        list.innerHTML = `<p style="color:red">Error loading inbox: ${error.message}</p>`;
+      }
+    }
+
+    loadInbox();
+  </script>
+</body>
+</html>

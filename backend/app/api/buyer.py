@@ -112,3 +112,9 @@ def reply_to_inquiry(inquiry_id):
         return jsonify({"message": "Reply sent successfully"}), 200
     finally:
         connection.close()
+        
+@bp.route("/buyer/inquiries", methods=["GET"])
+def buyer_inquiries():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    return jsonify(db.get_buyer_inquiries(int(current_user.id)))
