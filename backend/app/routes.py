@@ -41,3 +41,7 @@ def admin_properties():
 @app.route("/invoices")
 def invoices():
     return send_from_directory(FRONTEND_DIR / "pages", "invoices.html")
+
+@app.route("/favorites")
+def favorites():
+    return send_from_directory(FRONTEND_DIR / "pages", "favorites.html")

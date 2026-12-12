@@ -71,8 +71,9 @@
     } else {
       // Buyers / Owners
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">Find a Home</a>`;
+      nav.innerHTML += `<a class="pill ${isActive("/favorites")}" href="/favorites">My Favorites ❤️</a>`;
     }
-
+    // ... rest of the function (Bell, Logout)
     // Billing is available to every signed-in role.
     nav.innerHTML += `<a class="pill ${isActive("/invoices")}" href="/invoices">Invoices & Payments</a>`;
 

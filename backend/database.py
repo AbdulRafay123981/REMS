@@ -563,6 +563,98 @@ def mark_notifications_read(user_id):
     finally:
         connection.close()
 
+# ---------------------------------------------------------------------------
+# Sprint 3 Catch-up: Buyer Favorites & Inquiries
+# ---------------------------------------------------------------------------
+
+def toggle_favorite(user_id, property_id):
+    connection = get_connection()
+    try:
+        # Check if it exists
+        row = connection.execute(
+            "SELECT 1 FROM saved_properties WHERE user_id = ? AND property_id = ?",
+            (user_id, property_id)
+        ).fetchone()
+        
+        if row:
+            connection.execute(
+                "DELETE FROM saved_properties WHERE user_id = ? AND property_id = ?",
+                (user_id, property_id)
+            )
+            is_saved = False
+        else:
+            connection.execute(
+                "INSERT INTO saved_properties (user_id, property_id) VALUES (?, ?)",
+                (user_id, property_id)
+            )
+            is_saved = True
+            
+        connection.commit()
+        return is_saved
+    finally:
+        connection.close()
+
+
+def get_favorites(user_id):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            """
+            SELECT p.*, sp.saved_at 
+            FROM saved_properties sp
+            JOIN properties p ON p.property_id = sp.property_id
+            WHERE sp.user_id = ?
+            ORDER BY sp.saved_at DESC
+            """,
+            (user_id,)
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def create_inquiry(property_id, client_id, message):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        # Find the assigned agent (if any) to route the inquiry
+        agent_row = connection.execute(
+            "SELECT agent_id FROM agent_assignments WHERE property_id = ? AND unassigned_at IS NULL",
+            (property_id,)
+        ).fetchone()
+        agent_id = agent_row["agent_id"] if agent_row else None
+
+        cursor = connection.execute(
+            """
+            INSERT INTO inquiries (property_id, client_id, assigned_agent_id, message)
+            VALUES (?, ?, ?, ?)
+            """,
+            (property_id, client_id, agent_id, message)
+        )
+        inquiry_id = cursor.lastrowid
+        
+        # Notify the agent if one is assigned
+        if agent_id:
+            _insert_notification(
+                connection,
+                user_id=agent_id,
+                notification_type="other",
+                title="New Buyer Inquiry",
+                message=f"You have a new inquiry for property #{property_id}.",
+                related_entity_type="inquiry",
+                related_entity_id=inquiry_id
+            )
+            
+        connection.commit()
+        return inquiry_id
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+        
+        
 if __name__ == "__main__":
     db_init()
     print(fetch_table("properties"))

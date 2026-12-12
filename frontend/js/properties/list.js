@@ -57,7 +57,7 @@ function renderProperties() {
     return;
   }
 
-  list.innerHTML = filtered
+    list.innerHTML = filtered
     .map((property) => {
       const location = [property.address, property.area, property.city]
         .filter(Boolean)

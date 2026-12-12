@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Urban Key - My Favorites</title>
+  <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="nav">
+    <a class="logo" href="/properties" style="text-decoration:none">Urban Key</a>
+    <div id="mid"></div>
+    <div id="who">Loading...</div>
+  </header>
+
+  <main class="wrap" style="min-height: 80vh;">
+    <h2>My Favorites</h2>
+    <p style="margin-bottom: 20px;">Properties you have saved for later.</p>
+    <div class="grid" id="list">
+      <p>Loading your favorites...</p>
+    </div>
+  </main>
+
+  <script src="/js/core/api.js"></script>
+  <script src="/js/core/auth.js"></script>
+  <script>
+    const list = document.querySelector("#list");
+    
+    // Simple helper to render property cards
+    const money = (amount) => "Rs. " + Number(amount).toLocaleString("en-PK");
+
+    async function loadFavorites() {
+      try {
+        const user = await REMSAuth.refresh();
+        if (!user) {
+          window.location.assign("/login");
+          return;
+        }
+        
+        const favorites = await REMSApi.get("/api/favorites");
+        
+        if (favorites.length === 0) {
+          list.innerHTML = "<p>You haven't saved any properties yet.</p>";
+          return;
+        }
+
+        list.innerHTML = favorites.map(p => `
+          <a class="pc" href="/property/${p.property_id}">
+            <div class="im">
+              <img src="/images/green-house.jpg" alt="${p.title}">
+            </div>
+            <div class="tx">
+              <h4>${p.title}</h4>
+              <p class="pr">${money(p.price)}</p>
+              <p>${p.address}, ${p.city}</p>
+            </div>
+          </a>
+        `).join("");
+        
+      } catch (error) {
+        list.innerHTML = `<p style="color:red">Error loading favorites: ${error.message}</p>`;
+      }
+    }
+    
+    loadFavorites();
+  </script>
+</body>
+</html>

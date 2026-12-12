@@ -180,9 +180,7 @@ function renderProperty(property) {
     .addEventListener("click", () => changeImage(1));
 
   detail.querySelector("#contact-agent")
-    .addEventListener("click", () =>
-      alert("Contact Agent functionality will be integrated later.")
-    );
+    .addEventListener("click", () => openInquiryModal(property));
 
   detail.querySelector("#schedule-visit")
     .addEventListener("click", () => openScheduleVisit(property));
@@ -264,6 +262,56 @@ function openScheduleVisit(property) {
       });
       overlay.classList.remove("on");
       alert("Visit requested. An agent will confirm shortly.");
+    } catch (error) {
+      errorBox.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function openInquiryModal(property) {
+  const overlay = document.querySelector("#ov");
+  const body = document.querySelector("#mb");
+
+  if (!overlay || !body) return;
+
+  body.innerHTML = `
+    <h3>Contact Agent</h3>
+    <p style="color:#cbd5e1; margin-bottom: 15px;">Regarding: ${property.title}</p>
+    <label>Your Message</label>
+    <textarea id="inquiry-msg" rows="4" placeholder="I am interested in this property..."></textarea>
+    <div class="err" id="inquiry-error"></div>
+    <div class="row">
+      <button type="button" id="inquiry-cancel">Cancel</button>
+      <button type="button" id="inquiry-submit" style="background:var(--teal);color:#fff">Send Message</button>
+    </div>
+  `;
+  overlay.classList.add("on");
+
+  document.querySelector("#inquiry-cancel").addEventListener("click", () => {
+    overlay.classList.remove("on");
+  });
+
+  document.querySelector("#inquiry-submit").addEventListener("click", async () => {
+    const button = document.querySelector("#inquiry-submit");
+    const errorBox = document.querySelector("#inquiry-error");
+    const message = document.querySelector("#inquiry-msg").value.trim();
+
+    errorBox.textContent = "";
+    if (!message) {
+      errorBox.textContent = "Please write a message.";
+      return;
+    }
+
+    button.disabled = true;
+    try {
+      await REMSApi.post("/api/inquiries", {
+        property_id: property.property_id,
+        message: message,
+      });
+      overlay.classList.remove("on");
+      alert("Message sent! The agent will contact you soon.");
     } catch (error) {
       errorBox.textContent = error.message;
     } finally {
