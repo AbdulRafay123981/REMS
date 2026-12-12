@@ -150,6 +150,7 @@ CREATE TABLE IF NOT EXISTS inquiries (
     assigned_agent_id INTEGER,
     subject TEXT,
     message TEXT NOT NULL,
+    reply TEXT, 
     status TEXT NOT NULL DEFAULT 'open' CHECK (
         status IN ('open', 'in_progress', 'responded', 'closed')
     ),

@@ -53,3 +53,11 @@ def send_inquiry():
         message=data["message"].strip()
     )
     return jsonify({"inquiry_id": inquiry_id, "message": "Inquiry sent successfully"}), 201
+
+@bp.route("/agent/inquiries", methods=["GET"])
+def agent_inquiries():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("agent"):
+        return jsonify({"error": "Agent access required"}), 403
+    return jsonify(db.get_agent_inquiries(int(current_user.id)))

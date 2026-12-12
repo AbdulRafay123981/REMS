@@ -654,6 +654,25 @@ def create_inquiry(property_id, client_id, message):
     finally:
         connection.close()
         
+def get_agent_inquiries(agent_id):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            """
+            SELECT i.*, p.title AS property_title, u.full_name AS buyer_name
+            FROM inquiries i
+            JOIN properties p ON p.property_id = i.property_id
+            JOIN users u ON u.user_id = i.client_id
+            WHERE i.assigned_agent_id = ?
+            ORDER BY i.created_at DESC
+            """,
+            (agent_id,)
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+ 
         
 if __name__ == "__main__":
     db_init()

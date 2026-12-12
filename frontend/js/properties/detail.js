@@ -4,8 +4,7 @@ let currentProperty = null;
 let currentImages = [];
 let currentImageIndex = 0;
 
-const money = (amount) =>
-  "Rs. " + Number(amount).toLocaleString("en-PK");
+const money = (amount) => "Rs. " + Number(amount).toLocaleString("en-PK");
 
 const escapeHTML = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -22,29 +21,20 @@ function imagePath(path) {
 
 function getGallery(property) {
   if (property.images?.length) {
-    return property.images.map((image) =>
-      imagePath(image.image_path)
-    );
+    return property.images.map((image) => imagePath(image.image_path));
   }
-
-  const fallback = IMAGES.gallery.map(imagePath);
-  return fallback;
+  return IMAGES.gallery.map(imagePath);
 }
 
 function renderGallery() {
   const image = detail.querySelector(".detail-gallery img");
   const count = detail.querySelector(".photo-count");
-
   image.src = currentImages[currentImageIndex];
-  count.textContent =
-    `${currentImageIndex + 1} / ${currentImages.length}`;
+  count.textContent = `${currentImageIndex + 1} / ${currentImages.length}`;
 }
 
 function changeImage(direction) {
-  currentImageIndex =
-    (currentImageIndex + direction + currentImages.length)
-    % currentImages.length;
-
+  currentImageIndex = (currentImageIndex + direction + currentImages.length) % currentImages.length;
   renderGallery();
 }
 
@@ -53,104 +43,59 @@ function renderProperty(property) {
   currentImages = getGallery(property);
   currentImageIndex = 0;
 
-  const location = [
-    property.address,
-    property.area,
-    property.city,
-  ].filter(Boolean).join(", ");
-
-  const priceLabel =
-    property.listing_type === "rent" && property.price_period
+  const location = [property.address, property.area, property.city].filter(Boolean).join(", ");
+  const priceLabel = property.listing_type === "rent" && property.price_period
       ? `${money(property.price)} / ${escapeHTML(property.price_period)}`
       : money(property.price);
 
   const facts = [
     ["Bedrooms", property.bedrooms],
     ["Bathrooms", property.bathrooms],
-    [
-      "Area",
-      property.area_marla == null
-        ? null
-        : `${escapeHTML(property.area_marla)} Marla`,
-    ],
-    [
-      "Size",
-      property.area_sqft
-        ? `${escapeHTML(property.area_sqft)} sq ft`
-        : null,
-    ],
+    ["Area", property.area_marla == null ? null : `${escapeHTML(property.area_marla)} Marla`],
+    ["Size", property.area_sqft ? `${escapeHTML(property.area_sqft)} sq ft` : null],
   ];
 
   detail.innerHTML = `
     <div class="detail-page">
-
-      <a class="back-btn" href="/properties">
-        &larr; Back to properties
-      </a>
-
+      <a class="back-btn" href="/properties">&larr; Back to properties</a>
       <div class="detail-gallery">
-        <img src="${escapeHTML(currentImages[0])}"
-             alt="${escapeHTML(property.title)}">
-
-        <button class="gallery-btn prev" id="prev-image"
-                aria-label="Previous image">&larr;</button>
-
-        <button class="gallery-btn next" id="next-image"
-                aria-label="Next image">&rarr;</button>
-
-        <span class="photo-count">
-          1 / ${currentImages.length}
-        </span>
+        <img src="${escapeHTML(currentImages[0])}" alt="${escapeHTML(property.title)}">
+        <button class="gallery-btn prev" id="prev-image" aria-label="Previous image">&larr;</button>
+        <button class="gallery-btn next" id="next-image" aria-label="Next image">&rarr;</button>
+        <span class="photo-count">1 / ${currentImages.length}</span>
       </div>
 
       <div class="detail-content">
-
         <div class="detail-heading">
-          <div>
-            <span class="property-type">
-              ${escapeHTML(property.property_type || "Property")}
-              ${property.listing_type
-                ? " • " + escapeHTML(property.listing_type)
-                : ""}
-            </span>
-
-            <h1>${escapeHTML(property.title)}</h1>
-
-            <p class="detail-location">
-              ${escapeHTML(location || "Location not specified")}
-            </p>
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; width: 100%; gap: 10px;">
+            <div>
+              <span class="property-type">
+                ${escapeHTML(property.property_type || "Property")}
+                ${property.listing_type ? " • " + escapeHTML(property.listing_type) : ""}
+              </span>
+              <h1>${escapeHTML(property.title)}</h1>
+              <p class="detail-location">${escapeHTML(location || "Location not specified")}</p>
+            </div>
+            <button id="fav-btn" style="background: #fff; border: 2px solid #edf1f4; border-radius: 50%; width: 50px; height: 50px; display: grid; place-items: center; cursor: pointer; font-size: 24px; transition: 0.2s;">❤️</button>
           </div>
-
           <div class="detail-price">${priceLabel}</div>
         </div>
 
         <section class="detail-section">
           <h2>Property Overview</h2>
-
           <div class="property-facts">
-            ${facts
-              .filter((fact) =>
-                fact[1] != null && fact[1] !== ""
-              )
-              .map((fact) => `
-                <div class="fact">
-                  <strong>${fact[1]}</strong>
-                  <span>${fact[0]}</span>
-                </div>
-              `)
-              .join("")}
+            ${facts.filter((fact) => fact[1] != null && fact[1] !== "").map((fact) => `
+              <div class="fact">
+                <strong>${fact[1]}</strong>
+                <span>${fact[0]}</span>
+              </div>
+            `).join("")}
           </div>
         </section>
 
         <section class="detail-section">
           <h2>Description</h2>
-
-          <p class="description">
-            ${escapeHTML(
-              property.description ||
-              "No property description has been provided yet."
-            )}
-          </p>
+          <p class="description">${escapeHTML(property.description || "No property description has been provided yet.")}</p>
         </section>
 
         <section class="agent-info">
@@ -158,51 +103,58 @@ function renderProperty(property) {
             <strong>Listed by</strong>
             <span>Owner #${escapeHTML(property.owner_id)}</span>
           </div>
-
-          <button id="contact-agent">
-            Contact Agent
-          </button>
+          <button id="contact-agent">Contact Agent</button>
         </section>
 
         <div class="detail-actions">
           <button id="schedule-visit">Schedule Visit</button>
           <button id="buy-now">Buy Now</button>
         </div>
-
       </div>
     </div>
   `;
 
-  detail.querySelector("#prev-image")
-    .addEventListener("click", () => changeImage(-1));
+  detail.querySelector("#prev-image").addEventListener("click", () => changeImage(-1));
+  detail.querySelector("#next-image").addEventListener("click", () => changeImage(1));
+  detail.querySelector("#contact-agent").addEventListener("click", () => openInquiryModal(property));
+  detail.querySelector("#schedule-visit").addEventListener("click", () => openScheduleVisit(property));
+  detail.querySelector("#buy-now").addEventListener("click", () => alert("Payment functionality is outside the current prototype scope."));
 
-  detail.querySelector("#next-image")
-    .addEventListener("click", () => changeImage(1));
+  // Handle Favorites (Corrected placement)
+  const favBtn = detail.querySelector("#fav-btn");
+  if (favBtn) {
+    REMSApi.get("/api/favorites").then(favs => {
+      const isFav = favs.some(f => f.property_id === property.property_id);
+      if (isFav) {
+        favBtn.style.background = "#ffebee";
+        favBtn.style.borderColor = "#ffcdd2";
+      }
+    }).catch(() => {});
 
-  detail.querySelector("#contact-agent")
-    .addEventListener("click", () => openInquiryModal(property));
-
-  detail.querySelector("#schedule-visit")
-    .addEventListener("click", () => openScheduleVisit(property));
-
-  detail.querySelector("#buy-now")
-    .addEventListener("click", () =>
-      alert("Payment functionality is outside the current prototype scope.")
-    );
+    favBtn.addEventListener("click", async () => {
+      try {
+        const res = await REMSApi.post(`/api/favorites/${property.property_id}`, {});
+        if (res.saved) {
+          favBtn.style.background = "#ffebee";
+          favBtn.style.borderColor = "#ffcdd2";
+        } else {
+          favBtn.style.background = "#fff";
+          favBtn.style.borderColor = "#edf1f4";
+        }
+      } catch (error) {
+        alert("Could not save favorite: " + error.message);
+      }
+    });
+  }
 }
 
 async function loadProperty() {
   const propertyId = window.location.pathname.split("/").pop();
-
   try {
-    const property = await REMSApi.get(
-      `/api/properties/${propertyId}`
-    );
-
+    const property = await REMSApi.get(`/api/properties/${propertyId}`);
     renderProperty(property);
   } catch (error) {
     console.error("Property loading failed:", error);
-
     detail.innerHTML = `
       <div class="detail-page">
         <h2>Property not found</h2>
@@ -216,11 +168,7 @@ async function loadProperty() {
 function openScheduleVisit(property) {
   const overlay = document.querySelector("#ov");
   const body = document.querySelector("#mb");
-
-  if (!overlay || !body) {
-    alert("Visit scheduling UI is unavailable on this page.");
-    return;
-  }
+  if (!overlay || !body) return;
 
   body.innerHTML = `
     <h3>Schedule Visit</h3>
@@ -231,15 +179,12 @@ function openScheduleVisit(property) {
     <div class="err" id="visit-error"></div>
     <div class="row">
       <button type="button" id="visit-cancel">Cancel</button>
-      <button type="button" id="visit-submit"
-              style="background:var(--gold);color:var(--navy)">Request Visit</button>
+      <button type="button" id="visit-submit" style="background:var(--gold);color:var(--navy)">Request Visit</button>
     </div>
   `;
   overlay.classList.add("on");
 
-  document.querySelector("#visit-cancel").addEventListener("click", () => {
-    overlay.classList.remove("on");
-  });
+  document.querySelector("#visit-cancel").addEventListener("click", () => overlay.classList.remove("on"));
 
   document.querySelector("#visit-submit").addEventListener("click", async () => {
     const button = document.querySelector("#visit-submit");
@@ -273,7 +218,6 @@ function openScheduleVisit(property) {
 function openInquiryModal(property) {
   const overlay = document.querySelector("#ov");
   const body = document.querySelector("#mb");
-
   if (!overlay || !body) return;
 
   body.innerHTML = `
@@ -289,9 +233,7 @@ function openInquiryModal(property) {
   `;
   overlay.classList.add("on");
 
-  document.querySelector("#inquiry-cancel").addEventListener("click", () => {
-    overlay.classList.remove("on");
-  });
+  document.querySelector("#inquiry-cancel").addEventListener("click", () => overlay.classList.remove("on"));
 
   document.querySelector("#inquiry-submit").addEventListener("click", async () => {
     const button = document.querySelector("#inquiry-submit");
