@@ -36,3 +36,8 @@ def register():
 @app.route("/admin/properties")
 def admin_properties():
     return send_from_directory(FRONTEND_DIR / "pages", "admin-properties.html")
+
+
+@app.route("/invoices")
+def invoices():
+    return send_from_directory(FRONTEND_DIR / "pages", "invoices.html")
