@@ -252,6 +252,19 @@ def create_invoice():
                 return jsonify({"error": "Transaction and property do not match"}), 400
             property_id = transaction["property_id"]
 
+        # An agent must be assigned to the final property, including when the
+        # property was obtained indirectly through a transaction ID.
+        if property_id is not None and current_user.has_role("agent"):
+            assigned = connection.execute(
+                """
+                SELECT 1 FROM agent_assignments
+                WHERE agent_id = ? AND property_id = ? AND unassigned_at IS NULL
+                """,
+                (int(current_user.id), property_id),
+            ).fetchone()
+            if assigned is None:
+                return jsonify({"error": "You are not assigned to this property"}), 403
+
         invoice_number = "INV-" + date.today().strftime("%Y%m%d") + "-" + str(
             connection.execute("SELECT COALESCE(MAX(invoice_id), 0) + 1 FROM invoices").fetchone()[0]
         ).zfill(4)
