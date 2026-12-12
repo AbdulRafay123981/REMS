@@ -9,12 +9,31 @@ def seed():
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA foreign_keys = ON")
     
+        # Create tables if they don't exist
+    print("Initializing database schema...")
+    schema_path = Path(__file__).resolve().parent / "database" / "schema.sql"
+    with open(schema_path, "r") as f:
+        conn.executescript(f.read())
+    
     print("Clearing existing data...")
-    tables = ["notifications", "visits", "agent_assignments", "property_features", 
-              "property_images", "properties", "client_profiles", "user_roles", "users"]
+    tables = [
+        "notifications", 
+        "payments", 
+        "invoices", 
+        "transactions", 
+        "inquiries", 
+        "applications", 
+        "visits", 
+        "agent_assignments", 
+        "property_features", 
+        "property_images", 
+        "properties", 
+        "client_profiles", 
+        "user_roles", 
+        "users"
+    ]
     for table in tables:
         conn.execute(f"DELETE FROM {table}")
-    
     pw_hash = generate_password_hash("password123")
     
     print("Creating users...")

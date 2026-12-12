@@ -61,3 +61,54 @@ def agent_inquiries():
     if not current_user.has_role("agent"):
         return jsonify({"error": "Agent access required"}), 403
     return jsonify(db.get_agent_inquiries(int(current_user.id)))
+
+@bp.route("/inquiries/<int:inquiry_id>/reply", methods=["PATCH"])
+def reply_to_inquiry(inquiry_id):
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("agent"):
+        return jsonify({"error": "Agent access required"}), 403
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data.get("reply", "").strip():
+        return jsonify({"error": "Reply message is required"}), 400
+
+    reply = data["reply"].strip()
+
+    connection = db.get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        # Verify the agent is assigned to this inquiry
+        inquiry = connection.execute(
+            "SELECT * FROM inquiries WHERE inquiry_id = ? AND assigned_agent_id = ?",
+            (inquiry_id, int(current_user.id))
+        ).fetchone()
+
+        if not inquiry:
+            return jsonify({"error": "Inquiry not found or not assigned to you"}), 404
+
+        # Update the inquiry
+        connection.execute(
+            """
+            UPDATE inquiries 
+            SET reply = ?, status = 'responded', updated_at = CURRENT_TIMESTAMP
+            WHERE inquiry_id = ?
+            """,
+            (reply, inquiry_id)
+        )
+
+        # Notify the buyer
+        db._insert_notification(
+            connection,
+            user_id=inquiry["client_id"],
+            notification_type="other",
+            title="Agent Replied to Your Inquiry",
+            message=f"An agent replied to your inquiry regarding property #{inquiry['property_id']}.",
+            related_entity_type="inquiry",
+            related_entity_id=inquiry_id
+        )
+        
+        connection.commit()
+        return jsonify({"message": "Reply sent successfully"}), 200
+    finally:
+        connection.close()
