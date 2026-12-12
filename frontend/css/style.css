@@ -1675,3 +1675,10 @@ td {
 .notif-item.read {
   opacity: 0.7;
 }
+
+#mid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+}
