@@ -73,6 +73,9 @@
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">Find a Home</a>`;
     }
 
+    // Billing is available to every signed-in role.
+    nav.innerHTML += `<a class="pill ${isActive("/invoices")}" href="/invoices">Invoices & Payments</a>`;
+
     // 2. Add Notification Bell
     if (!notifButton) {
       initDropdown();
