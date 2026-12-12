@@ -393,3 +393,23 @@ def my_payments():
         return jsonify([dict(row) for row in rows]), 200
     finally:
         connection.close()
+
+
+@bp.route("/invoice-recipients", methods=["GET"])
+@staff_required
+def invoice_recipients():
+    connection = db.get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            """
+            SELECT DISTINCT u.user_id, u.full_name, u.email
+            FROM users u
+            JOIN user_roles ur ON ur.user_id = u.user_id
+            WHERE ur.role IN ('buyer', 'owner') AND u.is_active = 1
+            ORDER BY u.full_name
+            """
+        ).fetchall()
+        return jsonify([dict(row) for row in rows]), 200
+    finally:
+        connection.close()
