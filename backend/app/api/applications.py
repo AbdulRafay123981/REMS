@@ -3,7 +3,8 @@ import sqlite3
 from flask import jsonify, request
 from flask_login import current_user
 
-import backend.database as db\nfrom backend.audit import record_activity
+import backend.database as db
+from backend.audit import record_activity
 from . import bp
 
 
@@ -152,6 +153,7 @@ def submit_application():
             )
 
         connection.commit()
+        record_activity(int(current_user.id), "submitted", "application", application_id, {"property_id": property_id}, request.remote_addr)
         return jsonify({
             "application_id": application_id,
             "property_id": property_id,
@@ -237,6 +239,7 @@ def update_application(application_id):
                 ),
             )
         connection.commit()
+        record_activity(int(current_user.id), new_status, "application", application_id, None, request.remote_addr)
         return jsonify({
             "application_id": application_id,
             "status": new_status,
