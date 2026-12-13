@@ -248,3 +248,75 @@ def test_invalid_booking_creates_no_notification(client):
     assert _book(client, 1, when="2000-01-01 10:00").status_code == 400
     after = client.get("/api/notifications").get_json()
     assert len(before) == len(after)
+
+
+def test_book_visit_rejects_unavailable_property(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    db.update_property(1, {"status": "pending"})
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert _book(client, 1).status_code == 409
+
+
+def test_reschedule_requires_new_future_datetime(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    visit_id = _book(client, 1).get_json()["visit_id"]
+    client.get("/api/logout")
+    _login(client, "agenta@t.com")
+
+    missing_time = client.patch(
+        f"/api/visits/{visit_id}", json={"status": "rescheduled"}
+    )
+    past_time = client.patch(
+        f"/api/visits/{visit_id}",
+        json={"status": "rescheduled", "scheduled_at": "2000-01-01 10:00"},
+    )
+    assert missing_time.status_code == 400
+    assert past_time.status_code == 400
+
+
+def test_reschedule_updates_time_and_notifies_buyer(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    visit_id = _book(client, 1).get_json()["visit_id"]
+    client.get("/api/logout")
+    _login(client, "agenta@t.com")
+
+    response = client.patch(
+        f"/api/visits/{visit_id}",
+        json={"status": "rescheduled", "scheduled_at": "2099-01-02 11:30"},
+    )
+    assert response.status_code == 200
+    visit = response.get_json()["visit"]
+    assert visit["status"] == "rescheduled"
+    assert visit["scheduled_at"] == "2099-01-02 11:30"
+    assert visit["rescheduled_from"] == "2099-01-01 10:00"
+
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    notifications = client.get("/api/notifications").get_json()
+    assert any(n["title"] == "Visit rescheduled" for n in notifications)
+
+
+def test_reschedule_rejects_conflicting_slot(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    first = _book(client, 1).get_json()["visit_id"]
+    second = _book(client, 1, when="2099-01-03 10:00").get_json()["visit_id"]
+    client.get("/api/logout")
+    _login(client, "agenta@t.com")
+
+    response = client.patch(
+        f"/api/visits/{second}",
+        json={"status": "rescheduled", "scheduled_at": "2099-01-01 10:00"},
+    )
+    assert response.status_code == 409
+    assert db.fetch_visit(second)["scheduled_at"] == "2099-01-03 10:00"
