@@ -4,6 +4,8 @@ import backend.database as db
 from flask import jsonify, request
 from flask_login import current_user
 
+from backend.audit import record_activity
+
 from .. import User
 from . import bp
 from .properties import admin_required
@@ -36,14 +38,21 @@ def assign_agent_to_property():
     except sqlite3.IntegrityError:
         return jsonify({"error": "Agent is already assigned to this property"}), 409
 
+    record_activity(int(current_user.id), "assigned", "agent_property", assignment_id, {"agent_id": agent_id, "property_id": property_id}, request.remote_addr)
     return jsonify({"assignment_id": assignment_id}), 201
 
 
 @bp.route("/admin/agents/assign/<int:assignment_id>", methods=["DELETE"])
 @admin_required
 def unassign_agent(assignment_id):
+    connection = db.get_connection()
+    try:
+        row = connection.execute("SELECT agent_id, property_id FROM agent_assignments WHERE assignment_id = ? AND unassigned_at IS NULL", (assignment_id,)).fetchone()
+    finally:
+        connection.close()
     if not db.unassign_agent(assignment_id):
         return jsonify({"error": "Active assignment not found"}), 404
+    record_activity(int(current_user.id), "unassigned", "agent_property", assignment_id, {"agent_id": row["agent_id"], "property_id": row["property_id"]}, request.remote_addr)
     return jsonify({"message": "Agent unassigned"}), 200
 
 
