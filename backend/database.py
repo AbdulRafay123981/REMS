@@ -173,6 +173,10 @@ def search_properties(filters):
     conditions = []
     values = []
 
+    if filters.get("status"):
+        conditions.append("status = ?")
+        values.append(filters["status"])
+
     if filters.get("city"):
         conditions.append("city LIKE ?")
         values.append(f"%{filters['city']}%")
