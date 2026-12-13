@@ -64,3 +64,8 @@ def applications():
 @app.route("/admin/users")
 def admin_users():
     return send_from_directory(FRONTEND_DIR / "pages", "users.html")
+
+
+@app.route("/profile")
+def client_profile():
+    return send_from_directory(FRONTEND_DIR / "pages", "profile.html")
