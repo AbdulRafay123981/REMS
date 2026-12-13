@@ -25,32 +25,37 @@ def property_detail(property_id):
 
 @app.route("/login")
 def login():
-    return send_from_directory(FRONTEND_DIR / "pages", "login.html")
+    return send_from_directory(FRONTEND_DIR, "pages/login.html")
 
 
 @app.route("/register")
 def register():
-    return send_from_directory(FRONTEND_DIR / "pages", "register.html")
+    return send_from_directory(FRONTEND_DIR, "pages/register.html")
 
 
 @app.route("/admin/properties")
 def admin_properties():
-    return send_from_directory(FRONTEND_DIR / "pages", "admin-properties.html")
+    return send_from_directory(FRONTEND_DIR, "pages/admin-properties.html")
 
 
 @app.route("/invoices")
 def invoices():
-    return send_from_directory(FRONTEND_DIR / "pages", "invoices.html")
+    return send_from_directory(FRONTEND_DIR, "pages/invoices.html")
+
+
+@app.route("/reports")
+def reports():
+    return send_from_directory(FRONTEND_DIR, "pages/reports.html")
 
 @app.route("/favorites")
 def favorites():
-    return send_from_directory(FRONTEND_DIR / "pages", "favorites.html")
+    return send_from_directory(FRONTEND_DIR, "pages/favorites.html")
 
 
 @app.route("/inbox")
 def inbox():
-    return send_from_directory(FRONTEND_DIR / "pages", "inbox.html")
+    return send_from_directory(FRONTEND_DIR, "pages/inbox.html")
 
 @app.route("/applications")
 def applications():
-    return send_from_directory(FRONTEND_DIR / "pages", "applications.html")
+    return send_from_directory(FRONTEND_DIR, "pages/applications.html")
