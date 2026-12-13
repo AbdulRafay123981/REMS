@@ -468,6 +468,76 @@ def list_visit_busy_starts(day, property_id, client_id, assigned_agent_id, durat
         connection.close()
 
 
+def _schedule_visit_reminders(connection, visit_id, client_id, assigned_agent_id, scheduled_at):
+    """Create 24-hour and 1-hour reminders for both visit participants."""
+    visit_time = sqlite3.Connection  # keep reminder timestamps in the app's local-time convention
+    from datetime import datetime, timedelta
+
+    scheduled = datetime.strptime(scheduled_at, "%Y-%m-%d %H:%M")
+    now = datetime.now()
+    for user_id in {client_id, assigned_agent_id}:
+        if user_id is None:
+            continue
+        for reminder_type, delta in (("24h", timedelta(hours=24)), ("1h", timedelta(hours=1))):
+            reminder_at = scheduled - delta
+            if reminder_at > now:
+                connection.execute(
+                    """
+                    INSERT OR REPLACE INTO visit_reminders
+                        (visit_id, user_id, reminder_type, scheduled_for, sent_at)
+                    VALUES (?, ?, ?, ?, NULL)
+                    """,
+                    (visit_id, user_id, reminder_type, reminder_at.strftime("%Y-%m-%d %H:%M:%S")),
+                )
+
+
+def process_due_visit_reminders(now=None):
+    """Deliver due reminders once. Safe to call repeatedly from a worker process."""
+    from datetime import datetime
+
+    now_value = (now or datetime.now()).strftime("%Y-%m-%d %H:%M:%S")
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    delivered = 0
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        rows = connection.execute(
+            """
+            SELECT r.reminder_id, r.visit_id, r.user_id, r.reminder_type,
+                   v.scheduled_at, p.title AS property_title
+            FROM visit_reminders r
+            JOIN visits v ON v.visit_id = r.visit_id
+            JOIN properties p ON p.property_id = v.property_id
+            WHERE r.sent_at IS NULL AND r.scheduled_for <= ?
+              AND v.status IN ('pending', 'approved', 'rescheduled')
+            ORDER BY r.scheduled_for
+            """,
+            (now_value,),
+        ).fetchall()
+        for row in rows:
+            _insert_notification(
+                connection,
+                user_id=row["user_id"],
+                notification_type="visit",
+                title=f"Visit reminder ({row['reminder_type']})",
+                message=f"Reminder: your visit for {row['property_title']} is scheduled for {row['scheduled_at']}.",
+                related_entity_type="visit",
+                related_entity_id=row["visit_id"],
+            )
+            connection.execute(
+                "UPDATE visit_reminders SET sent_at = ? WHERE reminder_id = ? AND sent_at IS NULL",
+                (now_value, row["reminder_id"]),
+            )
+            delivered += 1
+        connection.commit()
+        return delivered
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def create_visit(property_id, client_id, assigned_agent_id, scheduled_at, note):
     connection = get_connection()
     try:
@@ -480,6 +550,9 @@ def create_visit(property_id, client_id, assigned_agent_id, scheduled_at, note):
             (property_id, client_id, assigned_agent_id, scheduled_at, note),
         )
         visit_id = cursor.lastrowid
+        _schedule_visit_reminders(
+            connection, visit_id, client_id, assigned_agent_id, scheduled_at
+        )
         _insert_notification(
             connection,
             user_id=assigned_agent_id,
@@ -567,6 +640,13 @@ def reschedule_visit(visit_id, new_scheduled_at, actor_id):
 
         old_scheduled_at = row["scheduled_at"]
         connection.execute(
+            "DELETE FROM visit_reminders WHERE visit_id = ? AND sent_at IS NULL",
+            (visit_id,),
+        )
+        _schedule_visit_reminders(
+            connection, visit_id, row["client_id"], row["assigned_agent_id"], new_scheduled_at
+        )
+        connection.execute(
             """
             UPDATE visits
             SET status = 'rescheduled',
@@ -615,6 +695,11 @@ def set_visit_status(visit_id, new_status, actor_id):
                 f"Cannot transition visit from {current!r} to {new_status!r}"
             )
 
+        if new_status in ("cancelled", "completed"):
+            connection.execute(
+                "DELETE FROM visit_reminders WHERE visit_id = ? AND sent_at IS NULL",
+                (visit_id,),
+            )
         connection.execute(
             """
             UPDATE visits
