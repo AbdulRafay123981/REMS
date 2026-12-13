@@ -8,3 +8,4 @@ from . import agents
 from . import visits
 from . import payments
 from . import buyer
+from . import applications
