@@ -685,11 +685,12 @@ def test_owner_can_submit_and_track_own_listing(client):
 
 def test_owner_cannot_impersonate_another_owner_or_change_status(client):
     _login(client, "owner@t.com")
-    assert client.post("/api/my/properties", json={
+    response = client.post("/api/my/properties", json={
         "owner_id": 999, "title": "Spoof", "property_type": "residential",
         "listing_type": "sale", "price": 1, "address": "X", "city": "Lahore",
-    }).status_code == 201
-    created = client.get("/api/my/properties").get_json()[-1]
+    })
+    assert response.status_code == 201
+    created = response.get_json()
     assert created["owner_id"] == 5
     assert client.patch(f"/api/my/properties/{created['property_id']}",
                         json={"status": "available"}).status_code == 400
