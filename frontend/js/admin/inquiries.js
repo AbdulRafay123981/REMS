@@ -48,16 +48,36 @@
 
         // Message & Reply Area
         const msgCell = document.createElement("td");
-        msgCell.innerHTML = `
-          <div style="margin-bottom: 10px;"><strong>Buyer:</strong> ${inq.message}</div>
-          ${inq.reply ? `<div style="background: #e2f4ed; padding: 10px; border-radius: 8px; margin-bottom: 10px;"><strong>You replied:</strong> ${inq.reply}</div>` : ''}
-          ${!inq.reply ? `
-            <div style="display: flex; gap: 10px;">
-              <input type="text" id="reply-input-${inq.inquiry_id}" placeholder="Type your reply..." style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; flex: 1;">
-              <button class="admin-edit-btn" onclick="submitReply(${inq.inquiry_id})">Send</button>
-            </div>
-          ` : ''}
-        `;
+        const buyerMessage = document.createElement("div");
+        buyerMessage.style.marginBottom = "10px";
+        const buyerLabel = document.createElement("strong");
+        buyerLabel.textContent = "Buyer: ";
+        buyerMessage.append(buyerLabel, document.createTextNode(inq.message || ""));
+        msgCell.appendChild(buyerMessage);
+
+        if (inq.reply) {
+          const replyBox = document.createElement("div");
+          replyBox.style.cssText = "background:#e2f4ed;padding:10px;border-radius:8px;margin-bottom:10px;";
+          const replyLabel = document.createElement("strong");
+          replyLabel.textContent = "You replied: ";
+          replyBox.append(replyLabel, document.createTextNode(inq.reply));
+          msgCell.appendChild(replyBox);
+        } else {
+          const replyRow = document.createElement("div");
+          replyRow.style.cssText = "display:flex;gap:10px;";
+          const input = document.createElement("input");
+          input.type = "text";
+          input.id = `reply-input-${inq.inquiry_id}`;
+          input.placeholder = "Type your reply...";
+          input.style.cssText = "padding:8px;border:1px solid #ccc;border-radius:4px;flex:1;";
+          const send = document.createElement("button");
+          send.type = "button";
+          send.className = "admin-edit-btn";
+          send.textContent = "Send";
+          send.addEventListener("click", () => window.submitReply(inq.inquiry_id));
+          replyRow.append(input, send);
+          msgCell.appendChild(replyRow);
+        }
         row.appendChild(msgCell);
 
         const dateCell = document.createElement("td");
