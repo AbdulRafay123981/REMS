@@ -96,3 +96,39 @@ def me():
 def logout():
     logout_user()
     return jsonify({"message": "Logged out successfully"}), 200
+
+@bp.route("/password", methods=["PATCH"])
+def change_password():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON body must be an object"}), 400
+    current_password = data.get("current_password") or ""
+    new_password = data.get("new_password") or ""
+    if not current_password or not new_password:
+        return jsonify({"error": "Current and new passwords are required"}), 400
+    if len(new_password) < 8:
+        return jsonify({"error": "New password must be at least 8 characters"}), 400
+    if current_password == new_password:
+        return jsonify({"error": "New password must differ from current password"}), 400
+
+    user_data = db.fetch_user_by_id(int(current_user.id))
+    if not user_data or not check_password_hash(user_data["password_hash"], current_password):
+        return jsonify({"error": "Current password is incorrect"}), 400
+
+    connection = db.get_connection()
+    try:
+        connection.execute(
+            "UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
+            (generate_password_hash(new_password), int(current_user.id)),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    from backend.audit import record_activity
+    record_activity(int(current_user.id), "changed_password", "user",
+                    int(current_user.id), {"password_changed": True}, request.remote_addr)
+    return jsonify({"message": "Password changed successfully"}), 200
