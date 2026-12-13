@@ -182,6 +182,7 @@ def create_property():
         return jsonify({"error": "Database operation failed"}), 500
 
     new_property = db.fetch_property(property_id)
+    record_activity(int(current_user.id), "created", "property", property_id, {"title": new_property.get("title")}, request.remote_addr)
 
     return jsonify(new_property), 201
 
@@ -338,11 +339,15 @@ def update_property(property_id):
 @bp.route("/properties/<int:property_id>", methods=["DELETE"])
 @admin_required
 def delete_property(property_id):
-    deleted = db.delete_property(property_id)
+    property_data = db.fetch_property(property_id)
+    if property_data is None:
+        return jsonify({"error": "Property not found"}), 404
 
+    deleted = db.delete_property(property_id)
     if not deleted:
         return jsonify({"error": "Property not found"}), 404
 
+    record_activity(int(current_user.id), "deleted", "property", property_id, {"title": property_data.get("title")}, request.remote_addr)
     return jsonify({"message": "Property deleted successfully"}), 200
 
 
