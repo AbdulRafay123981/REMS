@@ -962,3 +962,98 @@ def save_agent_profile(user_id, data):
         raise
     finally:
         connection.close()
+
+
+def fetch_property_features(property_id):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            """
+            SELECT feature_id, feature_name, feature_value
+            FROM property_features
+            WHERE property_id = ?
+            ORDER BY feature_name COLLATE NOCASE
+            """,
+            (property_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def replace_property_features(property_id, features):
+    connection = get_connection()
+    try:
+        connection.execute("DELETE FROM property_features WHERE property_id = ?",
+                           (property_id,))
+        connection.executemany(
+            """
+            INSERT INTO property_features (property_id, feature_name, feature_value)
+            VALUES (?, ?, ?)
+            """,
+            [(property_id, item["feature_name"], item.get("feature_value"))
+             for item in features],
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def insert_property_image(property_id, image_path, alt_text, is_cover=False):
+    connection = get_connection()
+    try:
+        if is_cover:
+            connection.execute(
+                "UPDATE property_images SET is_cover = 0 WHERE property_id = ?",
+                (property_id,),
+            )
+        cursor = connection.execute(
+            """
+            INSERT INTO property_images
+                (property_id, image_path, alt_text, display_order, is_cover)
+            VALUES (?, ?, ?, COALESCE(
+                (SELECT MAX(display_order) + 1 FROM property_images WHERE property_id = ?), 0
+            ), ?)
+            """,
+            (property_id, image_path, alt_text, property_id, int(is_cover)),
+        )
+        connection.commit()
+        return cursor.lastrowid
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def fetch_property_image(image_id, property_id):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        row = connection.execute(
+            """
+            SELECT image_id, image_path, alt_text, is_cover
+            FROM property_images WHERE image_id = ? AND property_id = ?
+            """,
+            (image_id, property_id),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def delete_property_image(image_id, property_id):
+    connection = get_connection()
+    try:
+        cursor = connection.execute(
+            "DELETE FROM property_images WHERE image_id = ? AND property_id = ?",
+            (image_id, property_id),
+        )
+        connection.commit()
+        return cursor.rowcount > 0
+    finally:
+        connection.close()
