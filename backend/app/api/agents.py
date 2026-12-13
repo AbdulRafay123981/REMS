@@ -46,6 +46,7 @@ def assign_agent_to_property():
 @admin_required
 def unassign_agent(assignment_id):
     connection = db.get_connection()
+    connection.row_factory = sqlite3.Row
     try:
         row = connection.execute("SELECT agent_id, property_id FROM agent_assignments WHERE assignment_id = ? AND unassigned_at IS NULL", (assignment_id,)).fetchone()
     finally:
