@@ -9,3 +9,4 @@ from . import visits
 from . import payments
 from . import buyer
 from . import applications
+from . import reports
