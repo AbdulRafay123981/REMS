@@ -117,3 +117,56 @@ def report_activity():
         return jsonify([dict(row) for row in rows]), 200
     finally:
         connection.close()
+
+@bp.route("/reports/agent-performance", methods=["GET"])
+def report_agent_performance():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    is_admin = current_user.has_role("admin")
+    is_agent = current_user.has_role("agent")
+    if not (is_admin or is_agent):
+        return jsonify({"error": "Administrator or agent access required"}), 403
+
+    connection = db.get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        where = "" if is_admin else "WHERE u.user_id = ?"
+        params = () if is_admin else (int(current_user.id),)
+        rows = connection.execute(f"""
+            SELECT u.user_id AS agent_id, u.full_name AS agent_name,
+                   COUNT(t.transaction_id) AS transaction_count,
+                   SUM(CASE WHEN t.status = 'completed' AND t.transaction_type = 'sale' THEN 1 ELSE 0 END) AS completed_sales,
+                   SUM(CASE WHEN t.status IN ('active','completed') THEN t.agreed_amount ELSE 0 END) AS transaction_value,
+                   SUM(CASE WHEN t.status = 'active' AND t.transaction_type = 'rent' THEN 1 ELSE 0 END) AS active_rentals
+            FROM users u
+            JOIN user_roles ur ON ur.user_id = u.user_id AND ur.role = 'agent'
+            LEFT JOIN transactions t ON t.agent_id = u.user_id
+            {where}
+            GROUP BY u.user_id, u.full_name
+            ORDER BY transaction_value DESC, completed_sales DESC, u.full_name
+        """, params).fetchall()
+        return jsonify([dict(row) for row in rows]), 200
+    finally:
+        connection.close()
+
+
+@bp.route("/reports/my-performance", methods=["GET"])
+def report_my_performance():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("agent"):
+        return jsonify({"error": "Agent access required"}), 403
+
+    connection = db.get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        row = connection.execute("""
+            SELECT COUNT(*) AS transaction_count,
+                   SUM(CASE WHEN status = 'completed' AND transaction_type = 'sale' THEN 1 ELSE 0 END) AS completed_sales,
+                   COALESCE(SUM(CASE WHEN status IN ('active','completed') THEN agreed_amount ELSE 0 END), 0) AS transaction_value,
+                   SUM(CASE WHEN status = 'active' AND transaction_type = 'rent' THEN 1 ELSE 0 END) AS active_rentals
+            FROM transactions WHERE agent_id = ?
+        """, (int(current_user.id),)).fetchone()
+        return jsonify(dict(row)), 200
+    finally:
+        connection.close()
