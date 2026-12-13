@@ -924,6 +924,8 @@ def list_public_agent_profiles():
             LEFT JOIN agent_profiles ap ON ap.user_id = u.user_id
             LEFT JOIN agent_assignments aa
               ON aa.agent_id = u.user_id AND aa.unassigned_at IS NULL
+            LEFT JOIN properties p
+              ON p.property_id = aa.property_id AND p.status = 'available'
             WHERE u.is_active = 1
             GROUP BY u.user_id, u.full_name, u.email, u.phone,
                      ap.bio, ap.license_number, ap.specialties,
@@ -1053,6 +1055,18 @@ def delete_property_image(image_id, property_id):
             "DELETE FROM property_images WHERE image_id = ? AND property_id = ?",
             (image_id, property_id),
         )
+        if cursor.rowcount:
+            connection.execute(
+                """
+                UPDATE property_images SET is_cover = 1
+                WHERE image_id = (
+                    SELECT image_id FROM property_images
+                    WHERE property_id = ?
+                    ORDER BY display_order ASC, image_id ASC LIMIT 1
+                )
+                """,
+                (property_id,),
+            )
         connection.commit()
         return cursor.rowcount > 0
     finally:
