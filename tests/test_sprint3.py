@@ -333,3 +333,82 @@ def test_buyer_endpoints_enforce_roles(client):
     assert client.get("/api/favorites").status_code == 200
     assert client.post("/api/favorites/1").status_code == 200
     assert client.get("/api/buyer/inquiries").status_code == 200
+
+
+# --- Applications: buyer submission and staff review -----------------------
+
+def test_buyer_can_submit_sale_application_and_notify_agent(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+
+    response = client.post("/api/applications", json={
+        "property_id": 1,
+        "proposed_amount": 950000,
+        "message": "I am interested in purchasing this property.",
+    })
+    assert response.status_code == 201
+    application_id = response.get_json()["application_id"]
+    assert response.get_json()["application_type"] == "sale"
+
+    client.get("/api/logout")
+    _login(client, "agenta@t.com")
+    applications = client.get("/api/applications").get_json()
+    assert any(item["application_id"] == application_id for item in applications)
+    notifications = client.get("/api/notifications").get_json()
+    assert any(n["related_entity_id"] == application_id for n in notifications)
+
+
+def test_application_requires_buyer_and_available_property(client):
+    _login(client, "admin@t.com")
+    assert client.post("/api/applications", json={"property_id": 1}).status_code == 403
+    db.update_property(1, {"status": "sold"})
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert client.post("/api/applications", json={"property_id": 1}).status_code == 409
+
+
+def test_application_validation_and_duplicate_prevention(client):
+    _login(client, "buyer@t.com")
+    assert client.post("/api/applications", json={}).status_code == 400
+    assert client.post("/api/applications", json={"property_id": 999}).status_code == 404
+    first = client.post("/api/applications", json={"property_id": 1})
+    assert first.status_code == 201
+    duplicate = client.post("/api/applications", json={"property_id": 1})
+    assert duplicate.status_code == 409
+
+
+def test_assigned_agent_can_review_application_and_buyer_is_notified(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    application_id = client.post(
+        "/api/applications", json={"property_id": 1}
+    ).get_json()["application_id"]
+    client.get("/api/logout")
+
+    _login(client, "agenta@t.com")
+    response = client.patch(
+        f"/api/applications/{application_id}", json={"status": "accepted"}
+    )
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "accepted"
+
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    notifications = client.get("/api/notifications").get_json()
+    assert any(n["related_entity_id"] == application_id for n in notifications)
+
+
+def test_unassigned_agent_cannot_review_application(client):
+    _login(client, "buyer@t.com")
+    application_id = client.post(
+        "/api/applications", json={"property_id": 1}
+    ).get_json()["application_id"]
+    client.get("/api/logout")
+    _login(client, "agentb@t.com")
+    assert client.patch(
+        f"/api/applications/{application_id}", json={"status": "rejected"}
+    ).status_code == 403
