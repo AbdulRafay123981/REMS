@@ -3,107 +3,146 @@
   const message = document.querySelector("#inquiry-message");
   if (!table) return;
 
+  let currentUser;
+  let agents = [];
+
+  function say(text, error = false) {
+    message.textContent = text;
+    message.style.color = error ? "#c0503a" : "var(--teal)";
+  }
+
   async function loadInquiries() {
-    message.textContent = "Loading inquiries...";
+    say("Loading inquiries...");
     try {
-      const user = await REMSAuth.refresh();
-      if (!user || (!user.roles.includes("agent") && !user.roles.includes("admin"))) {
-        message.textContent = "Agent access required.";
+      currentUser = await REMSAuth.refresh();
+      if (!currentUser) {
+        say("Please sign in to view inquiries.", true);
         return;
       }
 
-      const inquiries = await REMSApi.get("/api/agent/inquiries");
-      render(inquiries);
+      if (currentUser.roles.includes("admin")) {
+        const results = await Promise.all([
+          REMSApi.get("/api/admin/inquiries"),
+          REMSApi.get("/api/admin/agents"),
+        ]);
+        agents = results[1];
+        render(results[0], true);
+      } else if (currentUser.roles.includes("agent")) {
+        render(await REMSApi.get("/api/agent/inquiries"), false);
+      } else {
+        say("Agent or administrator access required.", true);
+      }
     } catch (error) {
-      message.textContent = error.message || "Failed to load inquiries.";
+      say(error.message || "Failed to load inquiries.", true);
     }
   }
 
-  function render(inquiries) {
+  function render(inquiries, isAdmin) {
     table.replaceChildren();
 
-    if (inquiries.length === 0) {
+    if (!inquiries.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 4;
+      cell.colSpan = isAdmin ? 5 : 4;
       cell.textContent = "No inquiries yet.";
       cell.style.padding = "25px 20px";
-      cell.style.fontWeight = "600";
-      cell.style.color = "#657381";
       row.appendChild(cell);
       table.appendChild(row);
     } else {
-            inquiries.forEach((inq) => {
+      inquiries.forEach(inq => {
         const row = document.createElement("tr");
-        
-        // Property
-        const propCell = document.createElement("td");
-        propCell.textContent = inq.property_title;
-        row.appendChild(propCell);
+        const property = document.createElement("td");
+        property.textContent = inq.property_title || "—";
+        row.appendChild(property);
 
-        // Buyer
-        const buyerCell = document.createElement("td");
-        buyerCell.textContent = inq.buyer_name;
-        row.appendChild(buyerCell);
+        const buyer = document.createElement("td");
+        buyer.textContent = inq.buyer_name || "—";
+        row.appendChild(buyer);
 
-        // Message & Reply Area
-        const msgCell = document.createElement("td");
-        const buyerMessage = document.createElement("div");
-        buyerMessage.style.marginBottom = "10px";
-        const buyerLabel = document.createElement("strong");
-        buyerLabel.textContent = "Buyer: ";
-        buyerMessage.append(buyerLabel, document.createTextNode(inq.message || ""));
-        msgCell.appendChild(buyerMessage);
-
+        const messageCell = document.createElement("td");
+        const buyerMessage = document.createElement("p");
+        buyerMessage.textContent = inq.message || "";
+        messageCell.appendChild(buyerMessage);
         if (inq.reply) {
-          const replyBox = document.createElement("div");
-          replyBox.style.cssText = "background:#e2f4ed;padding:10px;border-radius:8px;margin-bottom:10px;";
-          const replyLabel = document.createElement("strong");
-          replyLabel.textContent = "You replied: ";
-          replyBox.append(replyLabel, document.createTextNode(inq.reply));
-          msgCell.appendChild(replyBox);
-        } else {
-          const replyRow = document.createElement("div");
-          replyRow.style.cssText = "display:flex;gap:10px;";
+          const reply = document.createElement("p");
+          reply.textContent = "Reply: " + inq.reply;
+          reply.style.cssText = "background:#e2f4ed;padding:8px;border-radius:6px;";
+          messageCell.appendChild(reply);
+        } else if (!isAdmin) {
           const input = document.createElement("input");
           input.type = "text";
-          input.id = `reply-input-${inq.inquiry_id}`;
           input.placeholder = "Type your reply...";
-          input.style.cssText = "padding:8px;border:1px solid #ccc;border-radius:4px;flex:1;";
+          input.maxLength = 2000;
           const send = document.createElement("button");
           send.type = "button";
           send.className = "admin-edit-btn";
           send.textContent = "Send";
-          send.addEventListener("click", () => window.submitReply(inq.inquiry_id));
-          replyRow.append(input, send);
-          msgCell.appendChild(replyRow);
+          send.addEventListener("click", async () => {
+            if (!input.value.trim()) return;
+            send.disabled = true;
+            try {
+              await REMSApi.patch("/api/inquiries/" + inq.inquiry_id + "/reply", {reply: input.value.trim()});
+              await loadInquiries();
+            } catch (error) {
+              say(error.message, true);
+              send.disabled = false;
+            }
+          });
+          messageCell.append(input, send);
         }
-        row.appendChild(msgCell);
+        row.appendChild(messageCell);
 
-        const dateCell = document.createElement("td");
-        dateCell.textContent = new Date(inq.created_at + "Z").toLocaleDateString();
-        row.appendChild(dateCell);
+        if (isAdmin) {
+          const assignmentCell = document.createElement("td");
+          const select = document.createElement("select");
+          select.setAttribute("aria-label", "Assign inquiry " + inq.inquiry_id);
+          const unassigned = document.createElement("option");
+          unassigned.value = "";
+          unassigned.textContent = inq.agent_name ? "Assigned: " + inq.agent_name : "Unassigned";
+          select.appendChild(unassigned);
+          agents.forEach(agent => {
+            const option = document.createElement("option");
+            option.value = agent.user_id;
+            option.textContent = agent.full_name;
+            option.selected = Number(inq.assigned_agent_id) === Number(agent.user_id);
+            select.appendChild(option);
+          });
+          const assign = document.createElement("button");
+          assign.type = "button";
+          assign.className = "admin-edit-btn";
+          assign.textContent = "Assign";
+          assign.disabled = !agents.length;
+          assign.addEventListener("click", async () => {
+            if (!select.value) {
+              say("Choose an agent first.", true);
+              return;
+            }
+            assign.disabled = true;
+            try {
+              await REMSApi.patch("/api/admin/inquiries/" + inq.inquiry_id + "/assign", {
+                agent_id: Number(select.value)
+              });
+              say("Inquiry assigned. The agent has been notified.");
+              await loadInquiries();
+            } catch (error) {
+              say(error.message, true);
+              assign.disabled = false;
+            }
+          });
+          assignmentCell.append(select, assign);
+          row.appendChild(assignmentCell);
+        }
 
+        const date = document.createElement("td");
+        date.textContent = new Date(inq.created_at + "Z").toLocaleDateString();
+        row.appendChild(date);
         table.appendChild(row);
       });
     }
-    message.textContent = `Showing ${inquiries.length} inquiry(s).`;
-  }
-
-
-    window.submitReply = async function(inquiryId) {
-    const input = document.getElementById(`reply-input-${inquiryId}`);
-    if (!input || !input.value.trim()) return;
-
-    try {
-      await REMSApi.patch(`/api/inquiries/${inquiryId}/reply`, { reply: input.value.trim() });
-      alert("Reply sent to buyer!");
-      loadInquiries(); // Reload to show the reply
-    } catch (error) {
-      alert(error.message);
+    if (!message.textContent.startsWith("Inquiry assigned")) {
+      say("Showing " + inquiries.length + " inquiry(s).");
     }
-  };
+  }
 
   loadInquiries();
 })();
-
