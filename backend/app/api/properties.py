@@ -5,7 +5,8 @@ import backend.database as db
 from flask import jsonify, request
 from flask_login import current_user
 
-from backend.audit import record_activity\nfrom . import bp
+from backend.audit import record_activity
+from . import bp
 
 
 def admin_required(function):
