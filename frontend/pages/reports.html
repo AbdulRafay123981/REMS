@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Urban Key - Reports & Audit</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .reports-main{max-width:1200px;margin:44px auto;padding:0 24px}
+    .reports-main h1{font-size:clamp(2rem,4vw,3rem);margin:8px 0}
+    .report-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:24px 0}
+    .report-card,.report-panel{background:#fff;border:1px solid #e5e9ed;border-radius:14px;padding:20px}
+    .report-card span{color:#667085;font-size:.9rem}.report-card strong{display:block;font-size:1.6rem;margin-top:8px}
+    .report-panel{margin:18px 0}.report-panel h2{margin-top:0}
+    .report-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .report-table-wrap{overflow-x:auto}
+    .report-table{width:100%;border-collapse:collapse}
+    .report-table th,.report-table td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f2}
+    .report-table th{font-size:.78rem;color:#667085}
+    .report-message{padding:14px;color:#667085}
+    @media(max-width:850px){.report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-columns{grid-template-columns:1fr}}
+    @media(max-width:520px){.report-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header id="nav"><a class="logo" href="/properties" style="text-decoration:none">Urban Key</a><div id="mid"></div><div id="who">Loading...</div></header>
+<main class="reports-main">
+  <span class="admin-eyebrow">URBAN KEY / MANAGEMENT</span>
+  <h1>Reports & Audit Trail</h1>
+  <p>Live summaries from the property, transaction, invoice and payment records.</p>
+  <div id="report-message" class="report-message">Loading reports...</div>
+  <section class="report-grid">
+    <article class="report-card"><span>Total properties</span><strong id="inventory-total">—</strong></article>
+    <article class="report-card"><span>Available listings</span><strong id="inventory-available">—</strong></article>
+    <article class="report-card"><span>Closed transactions</span><strong id="transaction-total">—</strong></article>
+    <article class="report-card"><span>Recorded payments</span><strong id="payment-total">—</strong></article>
+  </section>
+  <section class="report-grid">
+    <article class="report-card"><span>Transaction value (active/completed)</span><strong id="transaction-value">—</strong></article>
+    <article class="report-card"><span>Payments collected</span><strong id="payments-collected">—</strong></article>
+    <article class="report-card"><span>Total invoiced</span><strong id="invoiced-total">—</strong></article>
+    <article class="report-card"><span>Open invoice amount</span><strong id="invoice-open">—</strong></article>
+  </section>
+  <section class="report-columns">
+    <article class="report-panel"><h2>Inventory by status</h2><div class="report-table-wrap"><table class="report-table"><thead><tr><th>STATUS</th><th>COUNT</th></tr></thead><tbody id="status-rows"></tbody></table></div></article>
+    <article class="report-panel"><h2>Inventory by property type</h2><div class="report-table-wrap"><table class="report-table"><thead><tr><th>TYPE</th><th>COUNT</th></tr></thead><tbody id="type-rows"></tbody></table></div></article>
+  </section>
+  <section class="report-columns">
+    <article class="report-panel"><h2>Top cities</h2><div class="report-table-wrap"><table class="report-table"><thead><tr><th>CITY</th><th>LISTINGS</th></tr></thead><tbody id="city-rows"></tbody></table></div></article>
+    <article class="report-panel"><h2>Monthly transaction summary</h2><div class="report-table-wrap"><table class="report-table"><thead><tr><th>MONTH</th><th>COUNT</th><th>VALUE</th></tr></thead><tbody id="month-rows"></tbody></table></div></article>
+  </section>
+  <section class="report-panel"><h2>Recent activity log</h2><p>Latest recorded administrative and user actions.</p><div class="report-table-wrap"><table class="report-table"><thead><tr><th>DATE</th><th>ACTOR</th><th>ACTION</th><th>ENTITY</th><th>DETAILS</th></tr></thead><tbody id="activity-rows"><tr><td colspan="5">Loading activity...</td></tr></tbody></table></div></section>
+</main>
+<script src="/js/core/api.js"></script><script src="/js/core/auth.js"></script><script src="/js/reports.js"></script>
+</body></html>
