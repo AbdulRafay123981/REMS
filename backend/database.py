@@ -473,6 +473,58 @@ def _list_visits(column, value):
         connection.close()
 
 
+
+def reschedule_visit(visit_id, new_scheduled_at, actor_id):
+    """Move an active visit to a future slot and notify the client.
+
+    Raises ValueError for an invalid transition and sqlite3.IntegrityError
+    when the new slot conflicts with another active visit.
+    """
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        row = connection.execute(
+            "SELECT * FROM visits WHERE visit_id = ?", (visit_id,)
+        ).fetchone()
+        if row is None:
+            return None
+
+        current = row["status"]
+        if "rescheduled" not in VALID_VISIT_TRANSITIONS.get(current, set()):
+            raise ValueError(
+                f"Cannot transition visit from {current!r} to 'rescheduled'"
+            )
+
+        old_scheduled_at = row["scheduled_at"]
+        connection.execute(
+            """
+            UPDATE visits
+            SET status = 'rescheduled',
+                rescheduled_from = ?,
+                scheduled_at = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE visit_id = ?
+            """,
+            (old_scheduled_at, new_scheduled_at, visit_id),
+        )
+        _insert_notification(
+            connection,
+            user_id=row["client_id"],
+            notification_type="visit",
+            title="Visit rescheduled",
+            message=f"Your visit has been moved from {old_scheduled_at} to {new_scheduled_at}.",
+            related_entity_type="visit",
+            related_entity_id=visit_id,
+        )
+        connection.commit()
+        return current
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def set_visit_status(visit_id, new_status, actor_id):
     """Applies a status transition, writes a notification to the client, returns old status.
 
