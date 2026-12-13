@@ -3,6 +3,7 @@ from flask import jsonify, request
 from flask_login import current_user
 
 import backend.database as db
+from backend.audit import record_activity
 from . import bp
 
 
@@ -56,6 +57,7 @@ def send_inquiry():
         client_id=int(current_user.id),
         message=data["message"].strip()
     )
+    record_activity(int(current_user.id), "created", "inquiry", inquiry_id, {"property_id": property_id}, request.remote_addr)
     return jsonify({"inquiry_id": inquiry_id, "message": "Inquiry sent successfully"}), 201
 
 @bp.route("/agent/inquiries", methods=["GET"])
@@ -113,6 +115,7 @@ def reply_to_inquiry(inquiry_id):
         )
         
         connection.commit()
+        record_activity(int(current_user.id), "replied", "inquiry", inquiry_id, {"property_id": inquiry["property_id"]}, request.remote_addr)
         return jsonify({"message": "Reply sent successfully"}), 200
     finally:
         connection.close()
