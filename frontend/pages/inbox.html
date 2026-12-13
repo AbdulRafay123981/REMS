@@ -75,24 +75,41 @@
           return;
         }
 
-        list.innerHTML = inquiries.map(inq => `
-          <div class="inbox-card">
-            <div class="inbox-header">
-              <strong>${inq.property_title}</strong>
-              <span>${new Date(inq.created_at + "Z").toLocaleDateString()}</span>
-            </div>
-            <div class="inbox-msg">
-              <strong>You:</strong> ${inq.message}
-            </div>
-            ${inq.reply ? `
-              <div class="inbox-reply">
-                <strong>${inq.agent_name || 'Agent'} Replied:</strong> ${inq.reply}
-              </div>
-            ` : `
-              <p style="color: #84909c; font-size: 13px; font-style: italic;">Awaiting agent reply...</p>
-            `}
-          </div>
-        `).join("");
+        list.replaceChildren();
+        inquiries.forEach((inq) => {
+          const card = document.createElement("div");
+          card.className = "inbox-card";
+
+          const header = document.createElement("div");
+          header.className = "inbox-header";
+          const property = document.createElement("strong");
+          property.textContent = inq.property_title || "Property inquiry";
+          const date = document.createElement("span");
+          date.textContent = new Date(inq.created_at + "Z").toLocaleDateString();
+          header.append(property, date);
+
+          const buyerMessage = document.createElement("div");
+          buyerMessage.className = "inbox-msg";
+          const you = document.createElement("strong");
+          you.textContent = "You: ";
+          buyerMessage.append(you, document.createTextNode(inq.message || ""));
+          card.append(header, buyerMessage);
+
+          if (inq.reply) {
+            const reply = document.createElement("div");
+            reply.className = "inbox-reply";
+            const label = document.createElement("strong");
+            label.textContent = `${inq.agent_name || "Agent"} Replied: `;
+            reply.append(label, document.createTextNode(inq.reply));
+            card.appendChild(reply);
+          } else {
+            const waiting = document.createElement("p");
+            waiting.style.cssText = "color:#84909c;font-size:13px;font-style:italic;";
+            waiting.textContent = "Awaiting agent reply...";
+            card.appendChild(waiting);
+          }
+          list.appendChild(card);
+        });
       } catch (error) {
         list.innerHTML = `<p style="color:red">Error loading inbox: ${error.message}</p>`;
       }
