@@ -127,3 +127,46 @@ def buyer_inquiries():
     if not current_user.has_role("buyer"):
         return jsonify({"error": "Buyer access required"}), 403
     return jsonify(db.get_buyer_inquiries(int(current_user.id)))
+
+@bp.route("/admin/inquiries", methods=["GET"])
+def admin_list_inquiries():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("admin"):
+        return jsonify({"error": "Administrator access required"}), 403
+    return jsonify(db.list_admin_inquiries())
+
+
+@bp.route("/admin/inquiries/<int:inquiry_id>/assign", methods=["PATCH"])
+def admin_assign_inquiry(inquiry_id):
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("admin"):
+        return jsonify({"error": "Administrator access required"}), 403
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON body is required"}), 400
+    try:
+        agent_id = int(data.get("agent_id"))
+        if agent_id <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({"error": "agent_id must be a positive integer"}), 400
+
+    try:
+        result = db.assign_inquiry_agent(inquiry_id, agent_id)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    if result is None:
+        return jsonify({"error": "Inquiry not found"}), 404
+    if result["changed"]:
+        record_activity(
+            int(current_user.id), "assigned", "inquiry", inquiry_id,
+            {"agent_id": agent_id, "property_id": result["property_id"],
+             "previous_agent_id": result["previous_agent_id"]},
+            request.remote_addr,
+        )
+    return jsonify({"message": "Inquiry assigned successfully",
+                    "changed": result["changed"]}), 200
