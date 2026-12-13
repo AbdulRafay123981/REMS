@@ -50,3 +50,7 @@ def favorites():
 @app.route("/inbox")
 def inbox():
     return send_from_directory(FRONTEND_DIR / "pages", "inbox.html")
+
+@app.route("/applications")
+def applications():
+    return send_from_directory(FRONTEND_DIR / "pages", "applications.html")
