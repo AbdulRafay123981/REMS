@@ -534,3 +534,131 @@ def test_user_can_change_password_with_current_password_verification(client):
     assert client.post("/api/login", json={
         "email": "buyer@t.com", "password": "newpassword123",
     }).status_code == 200
+
+
+# --- Admin inquiry routing and reassignment -------------------------------
+
+def _create_inquiry(client, message="Interested in this property"):
+    return client.post("/api/inquiries", json={
+        "property_id": 1, "message": message,
+    })
+
+
+def test_admin_can_list_and_assign_inquiries_with_notification(client):
+    _login(client, "buyer@t.com")
+    created = _create_inquiry(client)
+    assert created.status_code == 201
+    inquiry_id = created.get_json()["inquiry_id"]
+    client.get("/api/logout")
+
+    _login(client, "admin@t.com")
+    listed = client.get("/api/admin/inquiries")
+    assert listed.status_code == 200
+    inquiry = next(row for row in listed.get_json()
+                   if row["inquiry_id"] == inquiry_id)
+    assert inquiry["buyer_name"] == "Buyer"
+    assert inquiry["agent_name"] is None
+
+    assigned = client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={"agent_id": 2}
+    )
+    assert assigned.status_code == 200
+    assert assigned.get_json()["changed"] is True
+
+    client.get("/api/logout")
+    _login(client, "agenta@t.com")
+    inbox = client.get("/api/agent/inquiries").get_json()
+    assert any(row["inquiry_id"] == inquiry_id for row in inbox)
+    notifications = client.get("/api/notifications").get_json()
+    assert any(n["related_entity_type"] == "inquiry"
+               and n["related_entity_id"] == inquiry_id for n in notifications)
+
+
+def test_reassigning_inquiry_clears_previous_reply(client):
+    _login(client, "buyer@t.com")
+    inquiry_id = _create_inquiry(client).get_json()["inquiry_id"]
+    client.get("/api/logout")
+
+    _login(client, "admin@t.com")
+    assert client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={"agent_id": 2}
+    ).status_code == 200
+    client.get("/api/logout")
+
+    _login(client, "agenta@t.com")
+    assert client.patch(
+        f"/api/inquiries/{inquiry_id}/reply",
+        json={"reply": "I will arrange a visit."},
+    ).status_code == 200
+    client.get("/api/logout")
+
+    _login(client, "admin@t.com")
+    reassigned = client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={"agent_id": 3}
+    )
+    assert reassigned.status_code == 200
+    client.get("/api/logout")
+
+    _login(client, "agentb@t.com")
+    inquiry = next(row for row in client.get("/api/agent/inquiries").get_json()
+                   if row["inquiry_id"] == inquiry_id)
+    assert inquiry["reply"] is None
+    assert inquiry["status"] == "open"
+
+
+def test_admin_inquiry_assignment_rejects_invalid_agents_and_roles(client):
+    _login(client, "buyer@t.com")
+    inquiry_id = _create_inquiry(client).get_json()["inquiry_id"]
+    client.get("/api/logout")
+
+    _login(client, "admin@t.com")
+    assert client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={"agent_id": 4}
+    ).status_code == 400
+    assert client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={"agent_id": 999}
+    ).status_code == 400
+    assert client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={"agent_id": "bad"}
+    ).status_code == 400
+    assert client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={}
+    ).status_code == 400
+    assert client.patch(
+        "/api/admin/inquiries/999/assign", json={"agent_id": 2}
+    ).status_code == 404
+
+
+def test_non_admin_cannot_list_or_assign_inquiries(client):
+    _login(client, "buyer@t.com")
+    inquiry_id = _create_inquiry(client).get_json()["inquiry_id"]
+    assert client.get("/api/admin/inquiries").status_code == 403
+    assert client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={"agent_id": 2}
+    ).status_code == 403
+
+
+def test_inquiry_assignment_is_audited(client):
+    _login(client, "buyer@t.com")
+    inquiry_id = _create_inquiry(client).get_json()["inquiry_id"]
+    client.get("/api/logout")
+
+    _login(client, "admin@t.com")
+    response = client.patch(
+        f"/api/admin/inquiries/{inquiry_id}/assign", json={"agent_id": 2}
+    )
+    assert response.status_code == 200
+
+    connection = db.get_connection()
+    try:
+        row = connection.execute(
+            """SELECT action, entity_type, entity_id
+               FROM activity_logs
+               WHERE entity_type = 'inquiry' AND entity_id = ?
+               ORDER BY activity_id DESC LIMIT 1""",
+            (inquiry_id,),
+        ).fetchone()
+        assert row is not None
+        assert tuple(row) == ("assigned", "inquiry", inquiry_id)
+    finally:
+        connection.close()
