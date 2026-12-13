@@ -1,4 +1,9 @@
 import sqlite3
+import uuid
+from pathlib import Path
+
+from flask import current_app
+from werkzeug.utils import secure_filename
 from functools import wraps
 
 import backend.database as db
@@ -110,6 +115,7 @@ def get_property(property_id):
         return jsonify({"error": "Property not found"}), 404
 
     property["images"] = db.fetch_property_images(property_id)
+    property["features"] = db.fetch_property_features(property_id)
 
     return jsonify(property)
 
@@ -529,3 +535,138 @@ def update_my_property(property_id):
                     {"updated_fields": sorted(data), "title": updated["title"]},
                     request.remote_addr)
     return jsonify(updated), 200
+
+
+def _can_manage_property(property_data):
+    return current_user.is_authenticated and _my_property_access(
+        property_data, int(current_user.id), current_user.roles
+    )
+
+
+@bp.route("/my/properties/<int:property_id>/features", methods=["PUT"])
+def replace_property_features(property_id):
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    property_data = db.fetch_property(property_id)
+    if property_data is None:
+        return jsonify({"error": "Property not found"}), 404
+    if not _can_manage_property(property_data):
+        return jsonify({"error": "You cannot manage this property"}), 403
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("features"), list):
+        return jsonify({"error": "features must be a JSON array"}), 400
+    if len(data["features"]) > 40:
+        return jsonify({"error": "A property can have at most 40 features"}), 400
+
+    features = []
+    seen = set()
+    for item in data["features"]:
+        if not isinstance(item, dict):
+            return jsonify({"error": "Each feature must be an object"}), 400
+        name = item.get("feature_name")
+        value = item.get("feature_value")
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 80:
+            return jsonify({"error": "Feature names must be 1-80 characters"}), 400
+        if value is not None and (not isinstance(value, str) or len(value) > 250):
+            return jsonify({"error": "Feature values must be text up to 250 characters"}), 400
+        key = name.strip().casefold()
+        if key in seen:
+            return jsonify({"error": "Feature names must be unique"}), 400
+        seen.add(key)
+        features.append({"feature_name": name.strip(),
+                         "feature_value": value.strip() or None if isinstance(value, str) else None})
+
+    try:
+        db.replace_property_features(property_id, features)
+    except sqlite3.Error:
+        return jsonify({"error": "Could not save property features"}), 500
+    record_activity(int(current_user.id), "updated", "property_features",
+                    property_id, {"feature_count": len(features)}, request.remote_addr)
+    return jsonify({"features": db.fetch_property_features(property_id)}), 200
+
+
+@bp.route("/my/properties/<int:property_id>/images", methods=["POST"])
+def upload_property_image(property_id):
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    property_data = db.fetch_property(property_id)
+    if property_data is None:
+        return jsonify({"error": "Property not found"}), 404
+    if not _can_manage_property(property_data):
+        return jsonify({"error": "You cannot manage this property"}), 403
+    if "image" not in request.files:
+        return jsonify({"error": "Choose an image file"}), 400
+
+    image = request.files["image"]
+    original_name = secure_filename(image.filename or "")
+    extension = Path(original_name).suffix.lower()
+    if extension not in {".jpg", ".jpeg", ".png", ".webp"}:
+        return jsonify({"error": "Only JPG, PNG, and WEBP images are supported"}), 400
+    alt_text = (request.form.get("alt_text") or "").strip()
+    if len(alt_text) > 200:
+        return jsonify({"error": "Alt text must be 200 characters or fewer"}), 400
+
+    content = image.read(8 * 1024 * 1024 + 1)
+    if not content:
+        return jsonify({"error": "The selected image is empty"}), 400
+    if len(content) > 8 * 1024 * 1024:
+        return jsonify({"error": "Images must be 8 MB or smaller"}), 413
+    # Verify the actual file signature rather than trusting its extension/MIME type.
+    signatures = {
+        ".jpg": content.startswith(bytes.fromhex("FFD8FF")),
+        ".jpeg": content.startswith(bytes.fromhex("FFD8FF")),
+        ".png": content.startswith(bytes.fromhex("89504E470D0A1A0A")),
+        ".webp": len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP",
+    }
+    if not signatures[extension]:
+        return jsonify({"error": "File content does not match an allowed image format"}), 400
+
+    upload_dir = current_app.static_folder and Path(current_app.static_folder) / "uploads" / "properties"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    stored_name = f"{property_id}_{uuid.uuid4().hex}{extension}"
+    destination = upload_dir / stored_name
+    relative_path = f"uploads/properties/{stored_name}"
+    try:
+        destination.write_bytes(content)
+        image_id = db.insert_property_image(
+            property_id, relative_path, alt_text or property_data["title"],
+            is_cover=not bool(db.fetch_property_images(property_id))
+        )
+    except Exception:
+        destination.unlink(missing_ok=True)
+        return jsonify({"error": "Could not save property image"}), 500
+
+    record_activity(int(current_user.id), "uploaded", "property_image",
+                    image_id, {"property_id": property_id}, request.remote_addr)
+    return jsonify({"image": next(
+        item for item in db.fetch_property_images(property_id)
+        if item["image_id"] == image_id
+    )}), 201
+
+
+@bp.route("/my/properties/<int:property_id>/images/<int:image_id>", methods=["DELETE"])
+def delete_property_image(property_id, image_id):
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    property_data = db.fetch_property(property_id)
+    if property_data is None:
+        return jsonify({"error": "Property not found"}), 404
+    if not _can_manage_property(property_data):
+        return jsonify({"error": "You cannot manage this property"}), 403
+
+    image = db.fetch_property_image(image_id, property_id)
+    if image is None:
+        return jsonify({"error": "Image not found"}), 404
+    upload_root = Path(current_app.static_folder) / "uploads" / "properties"
+    stored_file = (Path(current_app.static_folder) / image["image_path"]).resolve()
+    if upload_root.resolve() not in stored_file.parents:
+        return jsonify({"error": "Invalid stored image path"}), 500
+    try:
+        db.delete_property_image(image_id, property_id)
+        stored_file.unlink(missing_ok=True)
+    except OSError:
+        return jsonify({"error": "Could not remove property image"}), 500
+    record_activity(int(current_user.id), "deleted", "property_image",
+                    image_id, {"property_id": property_id}, request.remote_addr)
+    return jsonify({"message": "Image deleted"}), 200
