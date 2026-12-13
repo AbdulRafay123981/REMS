@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import backend.database as db
 from backend.audit import record_activity
@@ -60,7 +60,7 @@ def visit_availability():
             )
             if slot.hour == 16 and slot.minute == 30:
                 continue
-            end = slot.replace() + __import__("datetime").timedelta(minutes=60)
+            end = slot.replace() + timedelta(minutes=60)
             available = slot > now and not any(
                 slot < existing + __import__("datetime").timedelta(minutes=60)
                 and end > existing
