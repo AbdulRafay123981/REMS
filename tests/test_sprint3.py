@@ -320,3 +320,16 @@ def test_reschedule_rejects_conflicting_slot(client):
     )
     assert response.status_code == 409
     assert db.fetch_visit(second)["scheduled_at"] == "2099-01-03 10:00"
+
+
+def test_buyer_endpoints_enforce_roles(client):
+    _login(client, "admin@t.com")
+    assert client.get("/api/favorites").status_code == 403
+    assert client.post("/api/favorites/1").status_code == 403
+    assert client.get("/api/buyer/inquiries").status_code == 403
+
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert client.get("/api/favorites").status_code == 200
+    assert client.post("/api/favorites/1").status_code == 200
+    assert client.get("/api/buyer/inquiries").status_code == 200
