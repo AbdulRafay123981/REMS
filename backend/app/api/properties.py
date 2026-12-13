@@ -303,6 +303,18 @@ def update_property(property_id):
 
     updated_property = db.fetch_property(property_id)
 
+    record_activity(
+        actor_user_id=int(current_user.id),
+        action="updated",
+        entity_type="property",
+        entity_id=property_id,
+        details={
+            "updated_fields": sorted(data.keys()),
+            "title": updated_property.get("title"),
+        },
+        ip_address=request.remote_addr,
+    )
+
     return jsonify(updated_property), 200
 
 
