@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Urban Key - User Management</title>
+  <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="admin-page">
+  <header id="nav">
+    <a class="logo" href="/properties" style="text-decoration:none">Urban Key</a>
+    <div id="mid"></div><div id="who">Loading...</div>
+  </header>
+  <main class="admin-main">
+    <section class="admin-heading">
+      <div><span class="admin-eyebrow">URBAN KEY / ADMINISTRATION</span>
+        <h1>User Management</h1><p>Create accounts, assign roles and control system access.</p>
+      </div>
+    </section>
+    <section class="admin-listings">
+      <div class="listings-heading"><h2>Create User</h2><p>New accounts are created by an administrator and can receive one or more roles.</p></div>
+      <form id="create-user-form" class="admin-toolbar" style="flex-wrap:wrap">
+        <input name="full_name" placeholder="Full name" required>
+        <input name="email" type="email" placeholder="Email address" required>
+        <input name="password" type="password" minlength="8" placeholder="Temporary password (8+)" required>
+        <select name="role" required>
+          <option value="buyer">Buyer</option><option value="owner">Owner</option>
+          <option value="agent">Agent</option><option value="admin">Administrator</option>
+        </select>
+        <button class="admin-add-btn" type="submit">Create Account</button>
+      </form>
+      <div id="user-message" class="admin-message" role="status"></div>
+    </section>
+    <section class="admin-listings" style="margin-top:24px">
+      <div class="listings-heading"><h2>Registered Users</h2><p>Change a user's role or activate/deactivate their access.</p></div>
+      <div class="admin-toolbar"><div class="admin-search"><span>⌕</span><input id="user-search" type="search" placeholder="Search name or email..."></div>
+        <select id="user-status"><option value="">All accounts</option><option value="1">Active</option><option value="0">Inactive</option></select>
+      </div>
+      <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>USER</th><th>EMAIL</th><th>ROLES</th><th>STATUS</th><th>ACTION</th></tr></thead>
+        <tbody id="users-table"><tr><td colspan="5">Loading users...</td></tr></tbody></table></div>
+    </section>
+  </main>
+  <script src="/js/core/api.js"></script><script src="/js/core/auth.js"></script><script src="/js/admin/users.js"></script>
+</body></html>
