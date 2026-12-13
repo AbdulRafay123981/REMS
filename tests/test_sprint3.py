@@ -742,3 +742,39 @@ def test_unpublished_owner_listing_is_hidden_from_public_search_and_detail(clien
     assert client.get(f"/api/properties/{property_id}").status_code == 200
     assert any(item["property_id"] == property_id
                for item in client.get("/api/properties").get_json())
+
+
+# --- Agent professional profiles and public directory ---------------------
+
+def test_agent_can_create_and_update_professional_profile(client):
+    _login(client, "agenta@t.com")
+    response = client.put("/api/agents/me", json={
+        "bio": "Helping Lahore families find homes.",
+        "license_number": "RE-2048",
+        "specialties": "Residential sales, rentals",
+        "years_experience": 6,
+    })
+    assert response.status_code == 200
+    assert response.get_json()["years_experience"] == 6
+    assert client.get("/api/agents/me").get_json()["license_number"] == "RE-2048"
+
+
+def test_non_agent_cannot_edit_agent_profile(client):
+    _login(client, "buyer@t.com")
+    assert client.get("/api/agents/me").status_code == 403
+    assert client.put("/api/agents/me", json={"bio": "Spoof"}).status_code == 403
+
+
+def test_agent_profile_validation_and_public_directory(client):
+    _login(client, "agenta@t.com")
+    assert client.put("/api/agents/me", json={"years_experience": -1}).status_code == 400
+    assert client.put("/api/agents/me", json={"is_admin": True}).status_code == 400
+    client.put("/api/agents/me", json={
+        "bio": "Experienced property advisor", "years_experience": 4,
+    })
+    client.get("/api/logout")
+    directory = client.get("/api/agents")
+    assert directory.status_code == 200
+    agent = next(item for item in directory.get_json() if item["user_id"] == 2)
+    assert agent["bio"] == "Experienced property advisor"
+    assert agent["years_experience"] == 4
