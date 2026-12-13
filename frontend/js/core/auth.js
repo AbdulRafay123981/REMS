@@ -69,10 +69,14 @@
       nav.innerHTML += `<a class="pill ${isActive("/reports")}" href="/reports">Reports</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/admin/users")}" href="/admin/users">Users</a>`;
     } else if (user.roles.includes("agent")) {
+      nav.innerHTML += `<a class="pill ${isActive("/my-properties")}" href="/my-properties">My Properties</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Agent Portal</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
     }  else {
       // Buyers / Owners
+      if (user.roles.includes("owner")) {
+        nav.innerHTML += `<a class="pill ${isActive("/my-properties")}" href="/my-properties">My Properties</a>`;
+      }
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">Find a Home</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/favorites")}" href="/favorites">My Favorites ❤️</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/inbox")}" href="/inbox">Inbox 📬</a>`;
