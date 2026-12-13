@@ -5,7 +5,7 @@
 
   const NEXT_ACTIONS = {
     pending: [["approved", "Approve"], ["rescheduled", "Reschedule"], ["cancelled", "Cancel"]],
-    approved: [["completed", "Complete"], ["cancelled", "Cancel"]],
+    approved: [["completed", "Complete"], ["rescheduled", "Reschedule"], ["cancelled", "Cancel"]],
     rescheduled: [["approved", "Approve"], ["cancelled", "Cancel"]],
     completed: [],
     cancelled: [],
@@ -94,7 +94,19 @@
 
   async function transition(visitId, status) {
     try {
-      await REMSApi.patch(`/api/visits/${visitId}`, { status });
+      const payload = { status };
+      if (status === "rescheduled") {
+        const scheduledAt = window.prompt(
+          "Enter the new visit date and time (YYYY-MM-DD HH:MM):"
+        );
+        if (scheduledAt === null) return;
+        if (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$/.test(scheduledAt.trim())) {
+          message.textContent = "Use YYYY-MM-DD HH:MM for the new visit time.";
+          return;
+        }
+        payload.scheduled_at = scheduledAt.trim();
+      }
+      await REMSApi.patch(`/api/visits/${visitId}`, payload);
       await loadVisits();
     } catch (error) {
       message.textContent = error.message;
