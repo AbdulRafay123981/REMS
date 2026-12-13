@@ -258,7 +258,7 @@ CREATE TABLE IF NOT EXISTS visit_reminders (
     scheduled_for TEXT NOT NULL,
     sent_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (visit_id, reminder_type),
+    UNIQUE (visit_id, user_id, reminder_type),
     FOREIGN KEY (visit_id) REFERENCES visits(visit_id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
