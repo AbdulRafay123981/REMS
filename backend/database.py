@@ -763,3 +763,78 @@ def get_buyer_inquiries(client_id):
 if __name__ == "__main__":
     db_init()
     print(fetch_table("properties"))
+
+
+def list_admin_inquiries():
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            """
+            SELECT i.*, p.title AS property_title,
+                   buyer.full_name AS buyer_name,
+                   agent.full_name AS agent_name
+            FROM inquiries i
+            JOIN properties p ON p.property_id = i.property_id
+            JOIN users buyer ON buyer.user_id = i.client_id
+            LEFT JOIN users agent ON agent.user_id = i.assigned_agent_id
+            ORDER BY i.created_at DESC
+            """
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def assign_inquiry_agent(inquiry_id, agent_id):
+    """Assign or reassign an inquiry and notify the newly assigned agent."""
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        inquiry = connection.execute(
+            "SELECT inquiry_id, property_id, assigned_agent_id FROM inquiries WHERE inquiry_id = ?",
+            (inquiry_id,),
+        ).fetchone()
+        if inquiry is None:
+            return None
+
+        agent = connection.execute(
+            """
+            SELECT u.user_id FROM users u
+            JOIN user_roles ur ON ur.user_id = u.user_id
+            WHERE u.user_id = ? AND u.is_active = 1 AND ur.role = 'agent'
+            """,
+            (agent_id,),
+        ).fetchone()
+        if agent is None:
+            raise ValueError("Selected user is not an active agent")
+
+        if inquiry["assigned_agent_id"] == agent_id:
+            return {"changed": False, "property_id": inquiry["property_id"]}
+
+        connection.execute(
+            """
+            UPDATE inquiries
+            SET assigned_agent_id = ?, status = 'open',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE inquiry_id = ?
+            """,
+            (agent_id, inquiry_id),
+        )
+        _insert_notification(
+            connection,
+            user_id=agent_id,
+            notification_type="other",
+            title="Buyer inquiry assigned to you",
+            message=f"A buyer inquiry for property #{inquiry['property_id']} has been assigned to you.",
+            related_entity_type="inquiry",
+            related_entity_id=inquiry_id,
+        )
+        connection.commit()
+        return {"changed": True, "property_id": inquiry["property_id"],
+                "previous_agent_id": inquiry["assigned_agent_id"]}
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
