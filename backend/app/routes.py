@@ -74,3 +74,8 @@ def client_profile():
 @app.route("/security")
 def account_security():
     return send_from_directory(FRONTEND_DIR / "pages", "security.html")
+
+
+@app.route("/my-properties")
+def my_properties():
+    return send_from_directory(FRONTEND_DIR / "pages", "my-properties.html")
