@@ -20,6 +20,64 @@ def _parse_scheduled_at(value):
     return None
 
 
+@bp.route("/visits/availability")
+def visit_availability():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("buyer"):
+        return jsonify({"error": "Only buyers can view booking availability"}), 403
+
+    try:
+        property_id = int(request.args.get("property_id", ""))
+        day = datetime.strptime(request.args.get("date", ""), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return jsonify({"error": "property_id and date=YYYY-MM-DD are required"}), 400
+
+    property = db.fetch_property(property_id)
+    if property is None:
+        return jsonify({"error": "Property not found"}), 404
+    if property["status"] != "available":
+        return jsonify({"error": "This property is not available for visits"}), 409
+
+    agent_id = db.get_active_agent_for_property(property_id)
+    if agent_id is None:
+        return jsonify({"error": "No agent assigned to this property"}), 409
+
+    # Standard viewing window: 09:00–17:00, in 30-minute increments.
+    # Each viewing reserves one hour; all times use the app's existing local-time format.
+    busy = db.list_visit_busy_starts(
+        day.strftime("%Y-%m-%d"), property_id, int(current_user.id), agent_id
+    )
+    busy_datetimes = [
+        datetime.strptime(value, "%Y-%m-%d %H:%M") for value in busy
+    ]
+    now = datetime.now()
+    slots = []
+    for hour in range(9, 17):
+        for minute in (0, 30):
+            slot = datetime.combine(day, datetime.min.time()).replace(
+                hour=hour, minute=minute
+            )
+            if slot.hour == 16 and slot.minute == 30:
+                continue
+            end = slot.replace() + __import__("datetime").timedelta(minutes=60)
+            available = slot > now and not any(
+                slot < existing + __import__("datetime").timedelta(minutes=60)
+                and end > existing
+                for existing in busy_datetimes
+            )
+            slots.append({
+                "scheduled_at": slot.strftime("%Y-%m-%d %H:%M"),
+                "available": available,
+            })
+
+    return jsonify({
+        "date": day.strftime("%Y-%m-%d"),
+        "duration_minutes": 60,
+        "slots": slots,
+    })
+
+
 @bp.route("/visits", methods=["POST"])
 def create_visit():
     if not current_user.is_authenticated:
@@ -51,6 +109,14 @@ def create_visit():
     agent_id = db.get_active_agent_for_property(property_id)
     if agent_id is None:
         return jsonify({"error": "No agent assigned to this property"}), 409
+
+    if db.visit_has_conflict(
+        scheduled.strftime("%Y-%m-%d %H:%M"),
+        property_id,
+        int(current_user.id),
+        agent_id,
+    ):
+        return jsonify({"error": "That time overlaps another active one-hour visit"}), 409
 
     try:
         visit_id = db.create_visit(
@@ -125,6 +191,14 @@ def update_visit_status(visit_id):
                 }), 400
             if scheduled <= datetime.now():
                 return jsonify({"error": "scheduled_at must be in the future"}), 400
+            if db.visit_has_conflict(
+                scheduled.strftime("%Y-%m-%d %H:%M"),
+                visit["property_id"],
+                visit["client_id"],
+                visit["assigned_agent_id"],
+                exclude_visit_id=visit_id,
+            ):
+                return jsonify({"error": "That time overlaps another active one-hour visit"}), 409
             old = db.reschedule_visit(
                 visit_id,
                 scheduled.strftime("%Y-%m-%d %H:%M"),
