@@ -79,3 +79,13 @@ def account_security():
 @app.route("/my-properties")
 def my_properties():
     return send_from_directory(FRONTEND_DIR / "pages", "my-properties.html")
+
+
+@app.route("/agents")
+def agent_directory():
+    return send_from_directory(FRONTEND_DIR / "pages", "agents.html")
+
+
+@app.route("/agent/profile")
+def agent_profile():
+    return send_from_directory(FRONTEND_DIR / "pages", "agent-profile.html")
