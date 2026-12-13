@@ -778,3 +778,41 @@ def test_agent_profile_validation_and_public_directory(client):
     agent = next(item for item in directory.get_json() if item["user_id"] == 2)
     assert agent["bio"] == "Experienced property advisor"
     assert agent["years_experience"] == 4
+
+
+# --- Property feature checklist and image gallery management ----------------
+
+def test_assigned_agent_can_manage_property_features(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "agenta@t.com")
+    response = client.put("/api/my/properties/1/features", json={"features": [
+        {"feature_name": "Parking", "feature_value": "Covered"},
+        {"feature_name": "Security", "feature_value": "24/7"},
+    ]})
+    assert response.status_code == 200
+    assert len(response.get_json()["features"]) == 2
+    detail = client.get("/api/properties/1").get_json()
+    assert {item["feature_name"] for item in detail["features"]} == {"Parking", "Security"}
+
+
+def test_owner_can_replace_features_but_buyer_cannot(client):
+    _login(client, "owner@t.com")
+    assert client.put("/api/my/properties/1/features", json={
+        "features": [{"feature_name": "Garden"}]
+    }).status_code == 200
+    assert client.put("/api/my/properties/1/features", json={
+        "features": [{"feature_name": "Garden"}, {"feature_name": "garden"}]
+    }).status_code == 400
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert client.put("/api/my/properties/1/features", json={"features": []}).status_code == 403
+
+
+def test_property_feature_validation(client):
+    _login(client, "owner@t.com")
+    assert client.put("/api/my/properties/1/features", json={"features": "not-list"}).status_code == 400
+    assert client.put("/api/my/properties/1/features", json={
+        "features": [{"feature_name": " "}]
+    }).status_code == 400
