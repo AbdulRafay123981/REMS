@@ -73,3 +73,52 @@ def list_assignments():
 def get_agents():
     agents = db.fetch_users_by_role("agent")
     return jsonify(agents)
+
+@bp.route("/agents", methods=["GET"])
+def public_agent_directory():
+    return jsonify(db.list_public_agent_profiles())
+
+
+@bp.route("/agents/me", methods=["GET", "PUT"])
+def my_agent_profile():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+    if "agent" not in current_user.roles:
+        return jsonify({"error": "Agent access required"}), 403
+
+    user_id = int(current_user.id)
+    if request.method == "GET":
+        return jsonify(db.get_agent_profile(user_id))
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON body must be an object"}), 400
+    allowed = {"bio", "license_number", "specialties", "years_experience"}
+    unknown = set(data) - allowed
+    if unknown:
+        return jsonify({"error": "Unsupported profile fields", "fields": sorted(unknown)}), 400
+
+    cleaned = {}
+    for field in ("bio", "license_number", "specialties"):
+        value = data.get(field)
+        if value is not None and not isinstance(value, str):
+            return jsonify({"error": f"{field} must be text"}), 400
+        cleaned[field] = value.strip() or None if isinstance(value, str) else None
+
+    experience = data.get("years_experience")
+    if experience is not None and (
+        isinstance(experience, bool) or not isinstance(experience, int)
+        or experience < 0 or experience > 80
+    ):
+        return jsonify({"error": "years_experience must be an integer from 0 to 80"}), 400
+    cleaned["years_experience"] = experience
+
+    try:
+        profile = db.save_agent_profile(user_id, cleaned)
+    except sqlite3.Error:
+        return jsonify({"error": "Could not save agent profile"}), 500
+
+    record_activity(user_id, "updated", "agent_profile", user_id,
+                    {"updated_fields": sorted(allowed & set(data))},
+                    request.remote_addr)
+    return jsonify(profile), 200
