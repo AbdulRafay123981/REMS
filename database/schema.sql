@@ -381,3 +381,17 @@ CREATE INDEX IF NOT EXISTS idx_activity_logs_entity
     ON activity_logs(entity_type, entity_id, created_at);
 
 COMMIT;
+
+
+-- Agent public profile and professional details.
+CREATE TABLE IF NOT EXISTS agent_profiles (
+    user_id INTEGER PRIMARY KEY,
+    bio TEXT,
+    license_number TEXT,
+    specialties TEXT,
+    years_experience INTEGER CHECK (
+        years_experience IS NULL OR years_experience BETWEEN 0 AND 80
+    ),
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
