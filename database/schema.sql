@@ -250,6 +250,22 @@ CREATE INDEX IF NOT EXISTS idx_visits_agent_status
 CREATE INDEX IF NOT EXISTS idx_visits_client
     ON visits(client_id, scheduled_at);
 
+CREATE TABLE IF NOT EXISTS visit_reminders (
+    reminder_id INTEGER PRIMARY KEY,
+    visit_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    reminder_type TEXT NOT NULL CHECK (reminder_type IN ('24h', '1h')),
+    scheduled_for TEXT NOT NULL,
+    sent_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (visit_id, reminder_type),
+    FOREIGN KEY (visit_id) REFERENCES visits(visit_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_visit_reminders_due
+    ON visit_reminders(sent_at, scheduled_for);
+
 CREATE TABLE IF NOT EXISTS transactions (
     transaction_id INTEGER PRIMARY KEY,
     property_id INTEGER NOT NULL,
