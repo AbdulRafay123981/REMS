@@ -93,6 +93,12 @@ function renderProperty(property) {
           </div>
         </section>
 
+        ${property.features?.length ? `
+        <section class="detail-section">
+          <h2>Features & Amenities</h2>
+          <ul class="property-features">${property.features.map(feature => `<li><strong>${escapeHTML(feature.feature_name)}</strong>${feature.feature_value ? `: ${escapeHTML(feature.feature_value)}` : ""}</li>`).join("")}</ul>
+        </section>` : ""}
+
         <section class="detail-section">
           <h2>Description</h2>
           <p class="description">${escapeHTML(property.description || "No property description has been provided yet.")}</p>
