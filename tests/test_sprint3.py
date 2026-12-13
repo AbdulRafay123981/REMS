@@ -412,3 +412,72 @@ def test_unassigned_agent_cannot_review_application(client):
     assert client.patch(
         f"/api/applications/{application_id}", json={"status": "rejected"}
     ).status_code == 403
+
+# --- Admin user management and buyer client profiles -----------------------
+
+def test_admin_can_create_and_manage_users(client):
+    _login(client, "admin@t.com")
+    created = client.post("/api/admin/users", json={
+        "full_name": "New Agent", "email": "newagent@t.com",
+        "password": "password123", "roles": ["agent"],
+    })
+    assert created.status_code == 201
+    user_id = created.get_json()["user_id"]
+
+    listed = client.get("/api/admin/users")
+    assert listed.status_code == 200
+    assert any(user["user_id"] == user_id for user in listed.get_json())
+
+    updated = client.patch(f"/api/admin/users/{user_id}", json={
+        "roles": ["agent", "buyer"], "phone": "03001234567",
+    })
+    assert updated.status_code == 200
+    assert client.patch(f"/api/admin/users/{user_id}", json={"is_active": False}).status_code == 200
+    assert db.fetch_user_by_id(user_id) is None
+
+
+def test_admin_user_management_validation_and_self_protection(client):
+    _login(client, "admin@t.com")
+    assert client.post("/api/admin/users", json={
+        "full_name": "Bad", "email": "bad@t.com", "password": "short",
+        "roles": ["agent"],
+    }).status_code == 400
+    assert client.patch("/api/admin/users/1", json={"is_active": False}).status_code == 409
+    assert client.patch("/api/admin/users/1", json={"roles": ["buyer"]}).status_code == 409
+
+
+def test_non_admin_cannot_manage_users(client):
+    _login(client, "buyer@t.com")
+    assert client.get("/api/admin/users").status_code == 403
+    assert client.post("/api/admin/users", json={}).status_code == 403
+
+
+def test_buyer_can_read_and_update_client_profile(client):
+    _login(client, "buyer@t.com")
+    profile = client.get("/api/client/profile")
+    assert profile.status_code == 200
+    assert profile.get_json()["full_name"] == "Buyer"
+
+    saved = client.put("/api/client/profile", json={
+        "full_name": "Buyer Updated", "phone": "03001234567",
+        "preferred_listing_type": "rent", "preferred_city": "Lahore",
+        "min_budget": 10000, "max_budget": 50000,
+        "min_bedrooms": 2, "min_bathrooms": 1, "notes": "Near university",
+    })
+    assert saved.status_code == 200
+    updated = client.get("/api/client/profile").get_json()
+    assert updated["full_name"] == "Buyer Updated"
+    assert updated["preferred_city"] == "Lahore"
+    assert updated["min_budget"] == 10000
+
+
+def test_client_profile_validation_and_role_access(client):
+    _login(client, "buyer@t.com")
+    assert client.put("/api/client/profile", json={
+        "min_budget": 50000, "max_budget": 10000,
+    }).status_code == 400
+    assert client.put("/api/client/profile", json={"min_bedrooms": -1}).status_code == 400
+
+    client.get("/api/logout")
+    _login(client, "admin@t.com")
+    assert client.get("/api/client/profile").status_code == 403
