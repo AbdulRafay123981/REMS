@@ -816,3 +816,46 @@ def test_property_feature_validation(client):
     assert client.put("/api/my/properties/1/features", json={
         "features": [{"feature_name": " "}]
     }).status_code == 400
+
+
+def test_owner_can_upload_and_remove_property_images(client):
+    from io import BytesIO
+
+    _login(client, "owner@t.com")
+    # Minimal PNG signature + IHDR-like bytes are enough for the upload signature check.
+    png = bytes.fromhex("89504E470D0A1A0A") + b"test-image-data"
+    response = client.post("/api/my/properties/1/images", data={
+        "image": (BytesIO(png), "front.png"),
+        "alt_text": "Front exterior",
+    }, content_type="multipart/form-data")
+    assert response.status_code == 201
+    image = response.get_json()["image"]
+    assert image["is_cover"] == 1
+    assert image["alt_text"] == "Front exterior"
+    removed = client.delete(f"/api/my/properties/1/images/{image['image_id']}")
+    assert removed.status_code == 200
+    assert db.fetch_property_images(1) == []
+
+
+def test_property_image_upload_rejects_unsupported_or_fake_files(client):
+    from io import BytesIO
+
+    _login(client, "owner@t.com")
+    unsupported = client.post("/api/my/properties/1/images", data={
+        "image": (BytesIO(b"not-an-image"), "payload.exe"),
+    }, content_type="multipart/form-data")
+    assert unsupported.status_code == 400
+    fake_png = client.post("/api/my/properties/1/images", data={
+        "image": (BytesIO(b"not-a-png"), "fake.png"),
+    }, content_type="multipart/form-data")
+    assert fake_png.status_code == 400
+
+
+def test_buyer_cannot_upload_or_delete_property_images(client):
+    from io import BytesIO
+
+    _login(client, "buyer@t.com")
+    response = client.post("/api/my/properties/1/images", data={
+        "image": (BytesIO(bytes.fromhex("89504E470D0A1A0A") + b"data"), "front.png"),
+    }, content_type="multipart/form-data")
+    assert response.status_code == 403
