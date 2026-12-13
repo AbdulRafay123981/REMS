@@ -32,6 +32,9 @@ def get_properties():
     listing_type = request.args.get("listing_type")
     min_price = request.args.get("min_price")
     max_price = request.args.get("max_price")
+    keyword = (request.args.get("q") or "").strip()
+    min_bedrooms = request.args.get("min_bedrooms")
+    min_bathrooms = request.args.get("min_bathrooms")
 
     if property_type and property_type not in (
         "residential",
@@ -63,6 +66,20 @@ def get_properties():
         and filters["min_price"] > filters["max_price"]
     ):
         return jsonify({"error": "Minimum price exceeds maximum price"}), 400
+
+    if len(keyword) > 100:
+        return jsonify({"error": "Search keyword is too long"}), 400
+    filters["keyword"] = keyword or None
+
+    try:
+        for field, raw in (("min_bedrooms", min_bedrooms), ("min_bathrooms", min_bathrooms)):
+            if raw is not None:
+                value = int(raw)
+                if value < 0:
+                    raise ValueError
+                filters[field] = value
+    except ValueError:
+        return jsonify({"error": "Bedroom and bathroom filters must be non-negative integers"}), 400
 
     filters["city"] = city
     filters["property_type"] = property_type
