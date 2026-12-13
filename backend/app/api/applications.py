@@ -3,7 +3,7 @@ import sqlite3
 from flask import jsonify, request
 from flask_login import current_user
 
-import backend.database as db
+import backend.database as db\nfrom backend.audit import record_activity
 from . import bp
 
 
