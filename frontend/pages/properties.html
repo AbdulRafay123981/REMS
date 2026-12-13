@@ -4,7 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Urban Key - Properties</title>
-
     <link
       href="https://fonts.googleapis.com/css2?family=Italiana&family=Lato:wght@300;400;700&display=swap"
       rel="stylesheet"
@@ -12,46 +11,75 @@
     <link rel="stylesheet" href="/css/style.css" />
   </head>
   <body>
-      <header id="nav">
+    <header id="nav">
       <a class="logo" href="/properties" style="text-decoration: none">Urban Key</a>
       <div id="mid"></div>
       <div id="who">Visitor</div>
     </header>
-    
+
     <main>
       <section id="home" class="screen on">
         <div class="hero">
           <img class="himg" src="/images/porch-house.jpg" alt="" />
-
           <input
             id="q"
             type="search"
-            placeholder="Search by name or location"
+            placeholder="Search by name, description or location"
+            aria-label="Search properties"
           />
-
           <h1>Find the Best<br />Properties</h1>
         </div>
 
         <div class="wrap">
-          <h2>Trending:</h2>
-
+          <h2>Find your match:</h2>
           <div class="filters">
-            <select id="pmax">
-              <option value="">Any price</option>
+            <select id="pmax" aria-label="Maximum price">
+              <option value="">Any maximum price</option>
               <option value="5000000">Up to 50 lakh</option>
               <option value="10000000">Up to 1 crore</option>
               <option value="20000000">Up to 2 crore</option>
               <option value="30000000">Up to 3 crore</option>
             </select>
 
-            <select id="msz">
+            <select id="msz" aria-label="Maximum property size">
               <option value="">Any size</option>
-              <option value="5">5 Marla+</option>
-              <option value="10">10 Marla+</option>
+              <option value="5">Up to 5 Marla</option>
+              <option value="10">Up to 10 Marla</option>
+              <option value="20">Up to 20 Marla</option>
+            </select>
+
+            <select id="propertyType" aria-label="Property type">
+              <option value="">All property types</option>
+              <option value="residential">Residential</option>
+              <option value="commercial">Commercial</option>
+              <option value="industrial">Industrial</option>
+              <option value="land">Land</option>
+              <option value="other">Other</option>
+            </select>
+
+            <select id="listingType" aria-label="Listing type">
+              <option value="">For sale or rent</option>
+              <option value="sale">For sale</option>
+              <option value="rent">For rent</option>
+            </select>
+
+            <select id="bedrooms" aria-label="Minimum bedrooms">
+              <option value="">Any bedrooms</option>
+              <option value="1">1+ bedroom</option>
+              <option value="2">2+ bedrooms</option>
+              <option value="3">3+ bedrooms</option>
+              <option value="4">4+ bedrooms</option>
+            </select>
+
+            <select id="bathrooms" aria-label="Minimum bathrooms">
+              <option value="">Any bathrooms</option>
+              <option value="1">1+ bathroom</option>
+              <option value="2">2+ bathrooms</option>
+              <option value="3">3+ bathrooms</option>
             </select>
           </div>
 
-          <div class="grid" id="list">
+          <div class="grid" id="list" aria-live="polite">
             <p>Loading properties...</p>
           </div>
         </div>
