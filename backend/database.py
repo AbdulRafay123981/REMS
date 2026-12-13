@@ -815,7 +815,7 @@ def assign_inquiry_agent(inquiry_id, agent_id):
         connection.execute(
             """
             UPDATE inquiries
-            SET assigned_agent_id = ?, status = 'open',
+            SET assigned_agent_id = ?, status = 'open', reply = NULL,
                 updated_at = CURRENT_TIMESTAMP
             WHERE inquiry_id = ?
             """,
