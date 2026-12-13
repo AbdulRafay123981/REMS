@@ -470,7 +470,6 @@ def list_visit_busy_starts(day, property_id, client_id, assigned_agent_id, durat
 
 def _schedule_visit_reminders(connection, visit_id, client_id, assigned_agent_id, scheduled_at):
     """Create 24-hour and 1-hour reminders for both visit participants."""
-    visit_time = sqlite3.Connection  # keep reminder timestamps in the app's local-time convention
     from datetime import datetime, timedelta
 
     scheduled = datetime.strptime(scheduled_at, "%Y-%m-%d %H:%M")
