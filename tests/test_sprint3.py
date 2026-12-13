@@ -910,3 +910,73 @@ def test_availability_requires_buyer_and_valid_date(client):
     assert client.get(
         "/api/visits/availability?property_id=1&date=not-a-date"
     ).status_code == 400
+
+
+# --- Scheduled visit reminders ----------------------------------------------
+
+def test_due_visit_reminders_are_delivered_once(client):
+    from datetime import datetime
+
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    visit_id = _book(client, 1, when="2099-01-02 10:00").get_json()["visit_id"]
+
+    # At this point the 24-hour reminder is due; the one-hour reminder is not.
+    delivered = db.process_due_visit_reminders(datetime(2099, 1, 1, 10, 0))
+    assert delivered == 2  # buyer and assigned agent
+    assert db.process_due_visit_reminders(datetime(2099, 1, 1, 10, 1)) == 0
+
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    notifications = client.get("/api/notifications").get_json()
+    reminders = [n for n in notifications if n["title"] == "Visit reminder (24h)"]
+    assert len(reminders) == 1
+    assert reminders[0]["related_entity_id"] == visit_id
+
+
+def test_rescheduling_replaces_pending_reminder_schedule(client):
+    from datetime import datetime
+
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    visit_id = _book(client, 1, when="2099-01-02 10:00").get_json()["visit_id"]
+    client.get("/api/logout")
+    _login(client, "agenta@t.com")
+
+    response = client.patch(
+        f"/api/visits/{visit_id}",
+        json={"status": "rescheduled", "scheduled_at": "2099-01-03 12:00"},
+    )
+    assert response.status_code == 200
+
+    # The old 24-hour reminder (Jan 1) must not fire after the visit moved.
+    assert db.process_due_visit_reminders(datetime(2099, 1, 1, 10, 0)) == 0
+    # The replacement 24-hour reminder is delivered at the new time.
+    assert db.process_due_visit_reminders(datetime(2099, 1, 2, 12, 0)) == 2
+
+
+def test_cancelling_visit_removes_unsent_reminders(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    visit_id = _book(client, 1, when="2099-01-02 10:00").get_json()["visit_id"]
+    client.get("/api/logout")
+    _login(client, "agenta@t.com")
+    assert client.patch(
+        f"/api/visits/{visit_id}", json={"status": "cancelled"}
+    ).status_code == 200
+
+    conn = db.get_connection()
+    try:
+        remaining = conn.execute(
+            "SELECT COUNT(*) FROM visit_reminders WHERE visit_id = ? AND sent_at IS NULL",
+            (visit_id,),
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert remaining == 0
