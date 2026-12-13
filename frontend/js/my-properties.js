@@ -106,10 +106,10 @@
   });
 
 
-  async function openManager(propertyId) {
+  async function openManager(propertyId, refresh = false) {
     const row = document.querySelector(`#manage-row-${propertyId}`);
     const panel = row.querySelector("[data-manager]");
-    if (!row.hidden) { row.hidden = true; return; }
+    if (!row.hidden && !refresh) { row.hidden = true; return; }
     row.hidden = false;
     panel.textContent = "Loading property media and features...";
     try {
@@ -163,7 +163,7 @@
     if (deleteImage) {
       const id = Number(deleteImage.dataset.deleteImage), imageId = Number(deleteImage.dataset.imageId);
       deleteImage.disabled = true;
-      try { await REMSApi.delete(`/api/my/properties/${id}/images/${imageId}`); await openManager(id); message(listMessage, "Image removed."); }
+      try { await REMSApi.delete(`/api/my/properties/${id}/images/${imageId}`); await openManager(id, true); message(listMessage, "Image removed."); }
       catch (error) { message(listMessage, error.message, true); }
       finally { deleteImage.disabled = false; }
     }
@@ -181,7 +181,7 @@
       const response = await fetch(`/api/my/properties/${id}/images`, {method:"POST", body:formData});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Image upload failed");
-      await openManager(id);
+      await openManager(id, true);
       message(listMessage, "Image uploaded.");
     } catch (error) { message(listMessage, error.message, true); }
     finally { button.disabled = false; }
