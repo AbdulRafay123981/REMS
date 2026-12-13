@@ -108,7 +108,7 @@ function renderProperty(property) {
 
         <div class="detail-actions">
           <button id="schedule-visit">Schedule Visit</button>
-          <button id="buy-now">Buy Now</button>
+          <button id="apply-property">Apply Now</button>
         </div>
       </div>
     </div>
@@ -118,7 +118,7 @@ function renderProperty(property) {
   detail.querySelector("#next-image").addEventListener("click", () => changeImage(1));
   detail.querySelector("#contact-agent").addEventListener("click", () => openInquiryModal(property));
   detail.querySelector("#schedule-visit").addEventListener("click", () => openScheduleVisit(property));
-  detail.querySelector("#buy-now").addEventListener("click", () => alert("Payment functionality is outside the current prototype scope."));
+  detail.querySelector("#apply-property").addEventListener("click", () => openApplicationModal(property));
 
   // Handle Favorites (Corrected placement)
   const favBtn = detail.querySelector("#fav-btn");
@@ -263,3 +263,55 @@ function openInquiryModal(property) {
 }
 
 loadProperty();
+
+function openApplicationModal(property) {
+  const overlay = document.querySelector("#ov");
+  const body = document.querySelector("#mb");
+  if (!overlay || !body) return;
+
+  body.innerHTML = `
+    <h3>${property.listing_type === "rent" ? "Rental" : "Purchase"} Application</h3>
+    <p>Applying for: ${escapeHTML(property.title)}</p>
+    <label for="application-offer">Proposed amount (PKR, optional)</label>
+    <input id="application-offer" type="number" min="0" step="any">
+    ${property.listing_type === "rent" ? `
+      <label for="application-period">Rent period (optional)</label>
+      <select id="application-period">
+        <option value="">Use listed period</option>
+        <option value="daily">Daily</option><option value="weekly">Weekly</option>
+        <option value="monthly">Monthly</option><option value="yearly">Yearly</option>
+      </select>` : ""}
+    <label for="application-message">Message (optional)</label>
+    <textarea id="application-message" rows="3" maxlength="2000"></textarea>
+    <div class="err" id="application-error"></div>
+    <div class="row">
+      <button type="button" id="application-cancel">Cancel</button>
+      <button type="button" id="application-submit" style="background:var(--gold);color:var(--navy)">Submit Application</button>
+    </div>
+  `;
+  overlay.classList.add("on");
+  body.querySelector("#application-cancel").addEventListener("click", () => overlay.classList.remove("on"));
+  body.querySelector("#application-submit").addEventListener("click", async () => {
+    const button = body.querySelector("#application-submit");
+    const error = body.querySelector("#application-error");
+    const amount = body.querySelector("#application-offer").value;
+    const payload = {
+      property_id: property.property_id,
+      proposed_amount: amount === "" ? null : Number(amount),
+      message: body.querySelector("#application-message").value.trim(),
+    };
+    const period = body.querySelector("#application-period");
+    if (period && period.value) payload.proposed_rent_period = period.value;
+    button.disabled = true;
+    error.textContent = "";
+    try {
+      await REMSApi.post("/api/applications", payload);
+      overlay.classList.remove("on");
+      alert("Application submitted! You can track its status under My Applications.");
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
