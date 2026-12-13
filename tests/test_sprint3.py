@@ -11,6 +11,9 @@ from backend.app import app
 def client(tmp_path, monkeypatch):
     test_db = tmp_path / "rems.db"
     monkeypatch.setattr(db, "DB_PATH", test_db)
+    upload_root = tmp_path / "static"
+    upload_root.mkdir()
+    monkeypatch.setattr(app, "static_folder", str(upload_root))
     monkeypatch.setattr(db, "get_connection", lambda: _conn(test_db))
     db.db_init()
 
