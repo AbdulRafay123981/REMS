@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Urban Key - Applications</title>
+  <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .applications-main{max-width:1200px;margin:48px auto;padding:0 24px}
+    .applications-panel{background:#fff;border:1px solid #e8edf0;border-radius:16px;padding:24px;overflow-x:auto}
+    .applications-panel table{width:100%;border-collapse:collapse;min-width:760px}
+    .applications-panel th,.applications-panel td{text-align:left;padding:13px 10px;border-bottom:1px solid #edf0f2}
+    .applications-panel th{font-size:.78rem;color:#667085;text-transform:uppercase}
+    .applications-panel button{margin:2px;padding:7px 10px;border:0;border-radius:7px;background:#142b40;color:#fff;cursor:pointer;text-transform:capitalize}
+    #application-message{min-height:24px;margin:14px 0;color:#176b65}
+  </style>
+</head>
+<body>
+  <header id="nav"><a class="logo" href="/properties" style="text-decoration:none">Urban Key</a><div id="mid"></div><div id="who">Loading...</div></header>
+  <main class="applications-main">
+    <span class="admin-eyebrow">URBAN KEY / CLIENT SERVICES</span>
+    <h1>Property Applications</h1>
+    <p>Submit and track purchase or rental applications.</p>
+    <p id="application-message" role="status">Loading applications...</p>
+    <section class="applications-panel">
+      <table>
+        <thead><tr><th>Property</th><th>City</th><th>Applicant</th><th>Type</th><th>Offer (PKR)</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="application-rows"><tr><td colspan="7">Loading...</td></tr></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="/js/core/api.js"></script>
+  <script src="/js/core/auth.js"></script>
+  <script src="/js/applications.js"></script>
+</body>
+</html>
