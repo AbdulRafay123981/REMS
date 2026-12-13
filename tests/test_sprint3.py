@@ -481,3 +481,23 @@ def test_client_profile_validation_and_role_access(client):
     client.get("/api/logout")
     _login(client, "admin@t.com")
     assert client.get("/api/client/profile").status_code == 403
+
+def test_agent_performance_report_is_scoped_to_signed_in_agent(client):
+    _login(client, "agentb@t.com")
+    own = client.get("/api/reports/my-performance")
+    assert own.status_code == 200
+    assert own.get_json()["transaction_count"] == 0
+    assert client.get("/api/reports/agent-performance").status_code == 200
+
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert client.get("/api/reports/my-performance").status_code == 403
+    assert client.get("/api/reports/agent-performance").status_code == 403
+
+
+def test_admin_can_view_agent_performance_list(client):
+    _login(client, "admin@t.com")
+    response = client.get("/api/reports/agent-performance")
+    assert response.status_code == 200
+    names = {item["agent_name"] for item in response.get_json()}
+    assert names == {"Agent A", "Agent B"}
