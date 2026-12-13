@@ -79,6 +79,7 @@
       if (user.roles.includes("buyer")) {
         nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">My Applications</a>`;
       }
+      nav.innerHTML += `<a class="pill ${isActive("/profile")}" href="/profile">My Profile</a>`;
     }
     // ... rest of the function (Bell, Logout)
     // Billing is available to every signed-in role.
