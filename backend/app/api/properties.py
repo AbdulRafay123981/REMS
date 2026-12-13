@@ -82,6 +82,11 @@ def get_properties():
         return jsonify({"error": "Bedroom and bathroom filters must be non-negative integers"}), 400
 
     filters["city"] = city
+    # Public discovery must never expose draft, pending, or archived listings.
+    # Administrators retain the full inventory view used by the management page.
+    filters["status"] = None if (
+        current_user.is_authenticated and current_user.has_role("admin")
+    ) else "available"
     filters["property_type"] = property_type
     filters["listing_type"] = listing_type
 
@@ -95,6 +100,13 @@ def get_property(property_id):
     property = db.fetch_property(property_id)
 
     if property is None:
+        return jsonify({"error": "Property not found"}), 404
+
+    if property["status"] != "available" and not (
+        current_user.is_authenticated and _my_property_access(
+            property, int(current_user.id), current_user.roles
+        )
+    ):
         return jsonify({"error": "Property not found"}), 404
 
     property["images"] = db.fetch_property_images(property_id)
