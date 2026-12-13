@@ -59,3 +59,8 @@ def inbox():
 @app.route("/applications")
 def applications():
     return send_from_directory(FRONTEND_DIR, "pages/applications.html")
+
+
+@app.route("/admin/users")
+def admin_users():
+    return send_from_directory(FRONTEND_DIR / "pages", "users.html")
