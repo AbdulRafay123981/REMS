@@ -100,7 +100,7 @@
           "Enter the new visit date and time (YYYY-MM-DD HH:MM):"
         );
         if (scheduledAt === null) return;
-        if (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$/.test(scheduledAt.trim())) {
+        if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(scheduledAt.trim())) {
           message.textContent = "Use YYYY-MM-DD HH:MM for the new visit time.";
           return;
         }
