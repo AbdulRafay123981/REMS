@@ -64,7 +64,7 @@
     // 1. Build Links based on Role
     if (user.roles.includes("admin")) {
       nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Dashboard</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;\n      nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">Applications</a>`;
+      nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;\n      nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">Applications</a>`;\n      nav.innerHTML += `<a class="pill ${isActive("/reports")}" href="/reports">Reports</a>`;
     } else if (user.roles.includes("agent")) {
       nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Agent Portal</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
