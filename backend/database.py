@@ -417,6 +417,57 @@ def get_active_agent_for_property(property_id):
         connection.close()
 
 
+def visit_has_conflict(scheduled_at, property_id, client_id, assigned_agent_id, exclude_visit_id=None, duration_minutes=60):
+    """Return True when a visit overlaps another active visit for the same property, client, or agent."""
+    connection = get_connection()
+    try:
+        query = """
+            SELECT 1 FROM visits
+            WHERE status IN ('pending', 'approved', 'rescheduled')
+              AND scheduled_at < datetime(?, '+' || ? || ' minutes')
+              AND datetime(scheduled_at, '+' || ? || ' minutes') > ?
+              AND (
+                    property_id = ?
+                    OR client_id = ?
+                    OR (? IS NOT NULL AND assigned_agent_id = ?)
+              )
+        """
+        params = [
+            scheduled_at, duration_minutes, duration_minutes, scheduled_at,
+            property_id, client_id, assigned_agent_id, assigned_agent_id,
+        ]
+        if exclude_visit_id is not None:
+            query += " AND visit_id != ?"
+            params.append(exclude_visit_id)
+        return connection.execute(query + " LIMIT 1", params).fetchone() is not None
+    finally:
+        connection.close()
+
+
+def list_visit_busy_starts(day, property_id, client_id, assigned_agent_id, duration_minutes=60):
+    """Return start times that overlap any active visit during the requested date."""
+    connection = get_connection()
+    try:
+        rows = connection.execute(
+            """
+            SELECT scheduled_at FROM visits
+            WHERE status IN ('pending', 'approved', 'rescheduled')
+              AND scheduled_at < datetime(?, '+1 day')
+              AND datetime(scheduled_at, '+' || ? || ' minutes') > ?
+              AND (
+                    property_id = ?
+                    OR client_id = ?
+                    OR (? IS NOT NULL AND assigned_agent_id = ?)
+              )
+            """,
+            (day, duration_minutes, day, property_id, client_id,
+             assigned_agent_id, assigned_agent_id),
+        ).fetchall()
+        return [row[0] for row in rows]
+    finally:
+        connection.close()
+
+
 def create_visit(property_id, client_id, assigned_agent_id, scheduled_at, note):
     connection = get_connection()
     try:
