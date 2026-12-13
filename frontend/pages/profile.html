@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urban Key - My Profile</title><link href="https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/css/style.css"></head>
+<body class="admin-page"><header id="nav"><a class="logo" href="/properties" style="text-decoration:none">Urban Key</a><div id="mid"></div><div id="who">Loading...</div></header>
+<main class="admin-main"><section class="admin-heading"><div><span class="admin-eyebrow">URBAN KEY / CLIENT SPACE</span><h1>My Profile</h1><p>Keep your contact details and property preferences up to date.</p></div></section>
+<section class="admin-listings"><form id="profile-form">
+<div class="admin-toolbar" style="flex-wrap:wrap"><label style="flex:1;min-width:220px">Full name<input name="full_name" required></label><label style="flex:1;min-width:220px">Email<input name="email" disabled></label><label style="flex:1;min-width:220px">Phone<input name="phone"></label></div>
+<div class="listings-heading"><h2>Property Preferences</h2><p>These preferences describe what you're looking for.</p></div>
+<div class="admin-toolbar" style="flex-wrap:wrap"><label style="flex:1;min-width:180px">Listing type<select name="preferred_listing_type"><option value="">No preference</option><option value="sale">Purchase</option><option value="rent">Rent</option></select></label>
+<label style="flex:1;min-width:180px">Preferred city<input name="preferred_city"></label><label style="flex:1;min-width:180px">Minimum budget (PKR)<input name="min_budget" type="number" min="0" step="any"></label><label style="flex:1;min-width:180px">Maximum budget (PKR)<input name="max_budget" type="number" min="0" step="any"></label>
+<label style="flex:1;min-width:180px">Minimum bedrooms<input name="min_bedrooms" type="number" min="0" step="1"></label><label style="flex:1;min-width:180px">Minimum bathrooms<input name="min_bathrooms" type="number" min="0" step="1"></label></div>
+<label>Additional notes<textarea name="notes" rows="4" style="width:100%;padding:12px;border:1px solid #dce5eb;border-radius:10px;font:inherit"></textarea></label>
+<div id="profile-message" class="admin-message" role="status"></div><button class="admin-add-btn" type="submit">Save Profile</button></form></section></main>
+<script src="/js/core/api.js"></script><script src="/js/core/auth.js"></script><script src="/js/client/profile.js"></script></body></html>
