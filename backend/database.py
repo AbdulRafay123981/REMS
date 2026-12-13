@@ -176,6 +176,21 @@ def search_properties(filters):
     if filters.get("city"):
         conditions.append("city LIKE ?")
         values.append(f"%{filters['city']}%")
+    if filters.get("keyword"):
+        conditions.append(
+            "(title LIKE ? OR description LIKE ? OR address LIKE ? OR city LIKE ? OR area LIKE ?)"
+        )
+        keyword = "%" + filters["keyword"] + "%"
+        values.extend([keyword] * 5)
+
+    if filters.get("min_bedrooms") is not None:
+        conditions.append("COALESCE(bedrooms, 0) >= ?")
+        values.append(filters["min_bedrooms"])
+
+    if filters.get("min_bathrooms") is not None:
+        conditions.append("COALESCE(bathrooms, 0) >= ?")
+        values.append(filters["min_bathrooms"])
+
 
     if filters.get("property_type"):
         conditions.append("property_type = ?")
