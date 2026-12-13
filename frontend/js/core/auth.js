@@ -67,6 +67,7 @@
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">Applications</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/reports")}" href="/reports">Reports</a>`;
+      nav.innerHTML += `<a class="pill ${isActive("/admin/users")}" href="/admin/users">Users</a>`;
     } else if (user.roles.includes("agent")) {
       nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Agent Portal</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
