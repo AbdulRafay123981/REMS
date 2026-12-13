@@ -662,3 +662,62 @@ def test_inquiry_assignment_is_audited(client):
         assert tuple(row) == ("assigned", "inquiry", inquiry_id)
     finally:
         connection.close()
+
+
+# --- Owner and agent property self-service -------------------------------
+
+def test_owner_can_submit_and_track_own_listing(client):
+    _login(client, "owner@t.com")
+    response = client.post("/api/my/properties", json={
+        "title": "Owner Submitted Flat", "property_type": "residential",
+        "listing_type": "rent", "price": 45000, "price_period": "monthly",
+        "address": "Model Town", "city": "Lahore",
+    })
+    assert response.status_code == 201
+    listing = response.get_json()
+    assert listing["owner_id"] == 5
+    assert listing["status"] == "pending"
+    assert listing["created_by"] == "5" or listing["created_by"] == 5
+    mine = client.get("/api/my/properties")
+    assert mine.status_code == 200
+    assert any(item["property_id"] == listing["property_id"] for item in mine.get_json())
+
+
+def test_owner_cannot_impersonate_another_owner_or_change_status(client):
+    _login(client, "owner@t.com")
+    assert client.post("/api/my/properties", json={
+        "owner_id": 999, "title": "Spoof", "property_type": "residential",
+        "listing_type": "sale", "price": 1, "address": "X", "city": "Lahore",
+    }).status_code == 201
+    created = client.get("/api/my/properties").get_json()[-1]
+    assert created["owner_id"] == 5
+    assert client.patch(f"/api/my/properties/{created['property_id']}",
+                        json={"status": "available"}).status_code == 400
+
+
+def test_owner_cannot_edit_another_owners_property(client):
+    _login(client, "owner@t.com")
+    # Property 2 belongs to the same owner; property 999 is not theirs.
+    assert client.patch("/api/my/properties/999", json={"title": "Nope"}).status_code == 404
+
+
+def test_agent_can_create_and_manage_assigned_listing_only(client):
+    _login(client, "agenta@t.com")
+    created = client.post("/api/my/properties", json={
+        "owner_id": 5, "title": "Agent Listing", "property_type": "residential",
+        "listing_type": "sale", "price": 900000, "address": "Canal Road",
+        "city": "Lahore",
+    })
+    assert created.status_code == 201
+    property_id = created.get_json()["property_id"]
+    assert db.is_agent_assigned(2, property_id)
+    assert client.patch(f"/api/my/properties/{property_id}",
+                        json={"title": "Updated by Agent"}).status_code == 200
+    assert client.patch("/api/my/properties/2",
+                        json={"title": "Not assigned"}).status_code == 403
+
+
+def test_buyers_cannot_use_property_management_endpoints(client):
+    _login(client, "buyer@t.com")
+    assert client.get("/api/my/properties").status_code == 403
+    assert client.post("/api/my/properties", json={}).status_code == 403
