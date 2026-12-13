@@ -721,3 +721,23 @@ def test_buyers_cannot_use_property_management_endpoints(client):
     _login(client, "buyer@t.com")
     assert client.get("/api/my/properties").status_code == 403
     assert client.post("/api/my/properties", json={}).status_code == 403
+
+
+def test_unpublished_owner_listing_is_hidden_from_public_search_and_detail(client):
+    _login(client, "owner@t.com")
+    created = client.post("/api/my/properties", json={
+        "title": "Private Review Listing", "property_type": "residential",
+        "listing_type": "sale", "price": 700000, "address": "Hidden Road",
+        "city": "Lahore",
+    }).get_json()
+    property_id = created["property_id"]
+    client.get("/api/logout")
+
+    assert all(item["property_id"] != property_id
+               for item in client.get("/api/properties").get_json())
+    assert client.get(f"/api/properties/{property_id}").status_code == 404
+
+    _login(client, "admin@t.com")
+    assert client.get(f"/api/properties/{property_id}").status_code == 200
+    assert any(item["property_id"] == property_id
+               for item in client.get("/api/properties").get_json())
