@@ -40,6 +40,11 @@
     fillRows("#type-rows", report.inventory_by_type, [["property_type"],["count"]]);
     fillRows("#city-rows", report.inventory_by_city, [["city"],["count"]]);
     fillRows("#month-rows", report.monthly_transactions, [["month"],["transactions"],["value", money]]);
+    const agentPerformance = await REMSApi.get("/api/reports/agent-performance");
+    fillRows("#agent-rows", agentPerformance, [
+      ["agent_name"], ["transaction_count"], ["completed_sales"],
+      ["active_rentals"], ["transaction_value", money]
+    ]);
     const activity = await REMSApi.get("/api/reports/activity?limit=100");
     fillRows("#activity-rows", activity, [
       ["created_at"],["actor_name"],["action"],["entity_type", (v,r) => v + (r.entity_id ? " #" + r.entity_id : "")],["details"]
