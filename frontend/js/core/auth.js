@@ -64,7 +64,9 @@
     // 1. Build Links based on Role
     if (user.roles.includes("admin")) {
       nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Dashboard</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;\n      nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">Applications</a>`;\n      nav.innerHTML += `<a class="pill ${isActive("/reports")}" href="/reports">Reports</a>`;
+      nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
+      nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">Applications</a>`;
+      nav.innerHTML += `<a class="pill ${isActive("/reports")}" href="/reports">Reports</a>`;
     } else if (user.roles.includes("agent")) {
       nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Agent Portal</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
@@ -72,7 +74,8 @@
       // Buyers / Owners
       nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">Find a Home</a>`;
       nav.innerHTML += `<a class="pill ${isActive("/favorites")}" href="/favorites">My Favorites ❤️</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/inbox")}" href="/inbox">Inbox 📬</a>`;\n      if (user.roles.includes("buyer")) {\n        nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">My Applications</a>`;\n      }
+      nav.innerHTML += `<a class="pill ${isActive("/inbox")}" href="/inbox">Inbox 📬</a>`;
+      if (user.roles.includes("buyer")) {\n        nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">My Applications</a>`;\n      }
     }
     // ... rest of the function (Bell, Logout)
     // Billing is available to every signed-in role.
