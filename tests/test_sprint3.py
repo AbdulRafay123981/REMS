@@ -501,3 +501,19 @@ def test_admin_can_view_agent_performance_list(client):
     assert response.status_code == 200
     names = {item["agent_name"] for item in response.get_json()}
     assert names == {"Agent A", "Agent B"}
+
+def test_property_search_supports_keywords_and_room_filters(client):
+    connection = db.get_connection()
+    connection.execute(
+        "UPDATE properties SET description = ?, bedrooms = ?, bathrooms = ? WHERE property_id = 1",
+        ("Sunny corner house near park", 3, 2),
+    )
+    connection.commit()
+    connection.close()
+
+    response = client.get("/api/properties?q=corner&min_bedrooms=3&min_bathrooms=2")
+    assert response.status_code == 200
+    assert [item["property_id"] for item in response.get_json()] == [1]
+    assert client.get("/api/properties?q=missing-keyword").get_json() == []
+    assert client.get("/api/properties?min_bedrooms=-1").status_code == 400
+    assert client.get("/api/properties?min_bathrooms=two").status_code == 400
