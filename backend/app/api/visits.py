@@ -41,8 +41,11 @@ def create_visit():
     if scheduled <= datetime.now():
         return jsonify({"error": "scheduled_at must be in the future"}), 400
 
-    if db.fetch_property(property_id) is None:
+    property = db.fetch_property(property_id)
+    if property is None:
         return jsonify({"error": "Property not found"}), 404
+    if property["status"] != "available":
+        return jsonify({"error": "Visits can only be booked for available properties"}), 409
 
     agent_id = db.get_active_agent_for_property(property_id)
     if agent_id is None:
@@ -112,12 +115,32 @@ def update_visit_status(visit_id):
         return jsonify({"error": "Not authorized to modify this visit"}), 403
 
     try:
-        old = db.set_visit_status(visit_id, data["status"], int(current_user.id))
+        if data["status"] == "rescheduled":
+            scheduled = _parse_scheduled_at(data.get("scheduled_at"))
+            if scheduled is None:
+                return jsonify({
+                    "error": "Rescheduling requires scheduled_at in 'YYYY-MM-DD HH:MM' format"
+                }), 400
+            if scheduled <= datetime.now():
+                return jsonify({"error": "scheduled_at must be in the future"}), 400
+            old = db.reschedule_visit(
+                visit_id,
+                scheduled.strftime("%Y-%m-%d %H:%M"),
+                int(current_user.id),
+            )
+        else:
+            old = db.set_visit_status(visit_id, data["status"], int(current_user.id))
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "That time slot conflicts with another active visit"}), 409
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
-    return jsonify({"visit_id": visit_id, "old_status": old,
-                    "new_status": data["status"]}), 200
+    return jsonify({
+        "visit_id": visit_id,
+        "old_status": old,
+        "new_status": data["status"],
+        "visit": db.fetch_visit(visit_id),
+    }), 200
 
 
 @bp.route("/notifications")
