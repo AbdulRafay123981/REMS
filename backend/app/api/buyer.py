@@ -10,6 +10,8 @@ from . import bp
 def my_favorites():
     if not current_user.is_authenticated:
         return jsonify({"error": "Authentication required"}), 401
+    if not (current_user.has_role("buyer") or current_user.has_role("owner")):
+        return jsonify({"error": "Buyer or owner access required"}), 403
     return jsonify(db.get_favorites(int(current_user.id)))
 
 
@@ -17,7 +19,9 @@ def my_favorites():
 def toggle_favorite(property_id):
     if not current_user.is_authenticated:
         return jsonify({"error": "Authentication required"}), 401
-    
+    if not (current_user.has_role("buyer") or current_user.has_role("owner")):
+        return jsonify({"error": "Buyer or owner access required"}), 403
+
     if db.fetch_property(property_id) is None:
         return jsonify({"error": "Property not found"}), 404
 
@@ -117,4 +121,6 @@ def reply_to_inquiry(inquiry_id):
 def buyer_inquiries():
     if not current_user.is_authenticated:
         return jsonify({"error": "Authentication required"}), 401
+    if not current_user.has_role("buyer"):
+        return jsonify({"error": "Buyer access required"}), 403
     return jsonify(db.get_buyer_inquiries(int(current_user.id)))
