@@ -5,7 +5,8 @@ from functools import wraps
 from flask import jsonify, request
 from flask_login import current_user
 
-import backend.database as db\nfrom backend.audit import record_activity
+import backend.database as db
+from backend.audit import record_activity
 from . import bp
 
 
@@ -294,6 +295,7 @@ def create_invoice():
             (client_id, f"Invoice {invoice_number} has been issued.", invoice_id),
         )
         connection.commit()
+        record_activity(int(current_user.id), "issued", "invoice", invoice_id, {"invoice_number": invoice_number, "amount": amount}, request.remote_addr)
         return jsonify(_invoice_access(connection, invoice_id)), 201
     except sqlite3.IntegrityError as error:
         connection.rollback()
@@ -373,6 +375,7 @@ def record_payment(invoice_id):
             ),
         )
         connection.commit()
+        record_activity(int(current_user.id), "recorded", "payment", payment_id, {"invoice_id": invoice_id, "amount": amount}, request.remote_addr)
         return jsonify({
             "payment_id": payment_id,
             "invoice_id": invoice_id,
