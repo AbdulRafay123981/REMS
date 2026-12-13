@@ -838,3 +838,47 @@ def assign_inquiry_agent(inquiry_id, agent_id):
         raise
     finally:
         connection.close()
+
+
+def list_properties_for_user(user_id, roles):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        if "admin" in roles:
+            rows = connection.execute(
+                "SELECT * FROM properties ORDER BY created_at DESC"
+            ).fetchall()
+        elif "agent" in roles:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT p.* FROM properties p
+                JOIN agent_assignments aa ON aa.property_id = p.property_id
+                WHERE aa.agent_id = ? AND aa.unassigned_at IS NULL
+                ORDER BY p.created_at DESC
+                """,
+                (user_id,),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT * FROM properties WHERE owner_id = ? ORDER BY created_at DESC",
+                (user_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def is_agent_assigned(agent_id, property_id):
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            """
+            SELECT 1 FROM agent_assignments
+            WHERE agent_id = ? AND property_id = ? AND unassigned_at IS NULL
+            LIMIT 1
+            """,
+            (agent_id, property_id),
+        ).fetchone()
+        return row is not None
+    finally:
+        connection.close()
