@@ -84,6 +84,7 @@
     // ... rest of the function (Bell, Logout)
     // Billing is available to every signed-in role.
     nav.innerHTML += `<a class="pill ${isActive("/invoices")}" href="/invoices">Invoices & Payments</a>`;
+    nav.innerHTML += `<a class="pill ${isActive("/security")}" href="/security">Security</a>`;
 
     // 2. Add Notification Bell
     if (!notifButton) {
