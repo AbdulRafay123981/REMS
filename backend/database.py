@@ -886,3 +886,79 @@ def is_agent_assigned(agent_id, property_id):
         return row is not None
     finally:
         connection.close()
+
+
+def get_agent_profile(user_id):
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        row = connection.execute(
+            """
+            SELECT u.user_id, u.full_name, u.email, u.phone, u.is_active,
+                   ap.bio, ap.license_number, ap.specialties,
+                   ap.years_experience, ap.updated_at
+            FROM users u
+            JOIN user_roles ur ON ur.user_id = u.user_id AND ur.role = 'agent'
+            LEFT JOIN agent_profiles ap ON ap.user_id = u.user_id
+            WHERE u.user_id = ? AND u.is_active = 1
+            """,
+            (user_id,),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def list_public_agent_profiles():
+    connection = get_connection()
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            """
+            SELECT u.user_id, u.full_name, u.email, u.phone,
+                   ap.bio, ap.license_number, ap.specialties,
+                   ap.years_experience,
+                   COUNT(DISTINCT aa.property_id) AS active_listings
+            FROM users u
+            JOIN user_roles ur ON ur.user_id = u.user_id AND ur.role = 'agent'
+            LEFT JOIN agent_profiles ap ON ap.user_id = u.user_id
+            LEFT JOIN agent_assignments aa
+              ON aa.agent_id = u.user_id AND aa.unassigned_at IS NULL
+            WHERE u.is_active = 1
+            GROUP BY u.user_id, u.full_name, u.email, u.phone,
+                     ap.bio, ap.license_number, ap.specialties,
+                     ap.years_experience
+            ORDER BY u.full_name
+            """
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def save_agent_profile(user_id, data):
+    connection = get_connection()
+    try:
+        connection.execute(
+            """
+            INSERT INTO agent_profiles
+                (user_id, bio, license_number, specialties, years_experience,
+                 updated_at)
+            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(user_id) DO UPDATE SET
+                bio = excluded.bio,
+                license_number = excluded.license_number,
+                specialties = excluded.specialties,
+                years_experience = excluded.years_experience,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            (user_id, data.get("bio"), data.get("license_number"),
+             data.get("specialties"), data.get("years_experience")),
+        )
+        connection.commit()
+        return get_agent_profile(user_id)
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
