@@ -862,3 +862,51 @@ def test_buyer_cannot_upload_or_delete_property_images(client):
         "image": (BytesIO(bytes.fromhex("89504E470D0A1A0A") + b"data"), "front.png"),
     }, content_type="multipart/form-data")
     assert response.status_code == 403
+
+
+# --- Visit duration and availability calendar -------------------------------
+
+def test_booking_rejects_overlapping_one_hour_visit(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+
+    first = _book(client, 1, when="2099-01-01 10:00")
+    overlapping = _book(client, 1, when="2099-01-01 10:30")
+    adjacent = _book(client, 1, when="2099-01-01 11:00")
+
+    assert first.status_code == 201
+    assert overlapping.status_code == 409
+    assert adjacent.status_code == 201
+
+
+def test_availability_returns_open_and_blocked_slots(client):
+    _login(client, "admin@t.com")
+    _assign(client, 2, 1)
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+
+    assert _book(client, 1, when="2099-01-01 10:00").status_code == 201
+    response = client.get(
+        "/api/visits/availability?property_id=1&date=2099-01-01"
+    )
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result["duration_minutes"] == 60
+    slots = {slot["scheduled_at"]: slot["available"] for slot in result["slots"]}
+    assert slots["2099-01-01 10:00"] is False
+    assert slots["2099-01-01 10:30"] is False
+    assert slots["2099-01-01 11:00"] is True
+
+
+def test_availability_requires_buyer_and_valid_date(client):
+    _login(client, "admin@t.com")
+    assert client.get(
+        "/api/visits/availability?property_id=1&date=2099-01-01"
+    ).status_code == 403
+    client.get("/api/logout")
+    _login(client, "buyer@t.com")
+    assert client.get(
+        "/api/visits/availability?property_id=1&date=not-a-date"
+    ).status_code == 400
