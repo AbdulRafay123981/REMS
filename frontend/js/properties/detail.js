@@ -176,13 +176,20 @@ function openScheduleVisit(property) {
   const body = document.querySelector("#mb");
   if (!overlay || !body) return;
 
+  const today = new Date();
+  const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
+    .toISOString().slice(0, 10);
+
   body.innerHTML = `
     <h3>Schedule Visit</h3>
-    <label>Date and time</label>
-    <input id="visit-when" type="datetime-local">
-    <label>Note (optional)</label>
-    <textarea id="visit-note" rows="2"></textarea>
-    <div class="err" id="visit-error"></div>
+    <p>Choose an available one-hour viewing slot.</p>
+    <label for="visit-date">Date</label>
+    <input id="visit-date" type="date" min="${localDate}" value="${localDate}">
+    <label for="visit-slot">Available time</label>
+    <select id="visit-slot"><option value="">Choose a date first</option></select>
+    <label for="visit-note">Note (optional)</label>
+    <textarea id="visit-note" rows="2" maxlength="1000"></textarea>
+    <div class="err" id="visit-error" role="alert"></div>
     <div class="row">
       <button type="button" id="visit-cancel">Cancel</button>
       <button type="button" id="visit-submit" style="background:var(--gold);color:var(--navy)">Request Visit</button>
@@ -190,33 +197,57 @@ function openScheduleVisit(property) {
   `;
   overlay.classList.add("on");
 
-  document.querySelector("#visit-cancel").addEventListener("click", () => overlay.classList.remove("on"));
+  const dateInput = body.querySelector("#visit-date");
+  const slotSelect = body.querySelector("#visit-slot");
+  const errorBox = body.querySelector("#visit-error");
+  const submitButton = body.querySelector("#visit-submit");
 
-  document.querySelector("#visit-submit").addEventListener("click", async () => {
-    const button = document.querySelector("#visit-submit");
-    const errorBox = document.querySelector("#visit-error");
-    const when = document.querySelector("#visit-when").value;
-    const note = document.querySelector("#visit-note").value.trim();
+  body.querySelector("#visit-cancel").addEventListener("click", () => overlay.classList.remove("on"));
 
+  async function loadSlots() {
+    slotSelect.innerHTML = '<option value="">Loading available times…</option>';
     errorBox.textContent = "";
-    if (!when) {
-      errorBox.textContent = "Choose a date and time.";
+    try {
+      const result = await REMSApi.get(
+        `/api/visits/availability?property_id=${encodeURIComponent(property.property_id)}&date=${encodeURIComponent(dateInput.value)}`
+      );
+      const available = result.slots.filter(slot => slot.available);
+      slotSelect.innerHTML = available.length
+        ? '<option value="">Select a time</option>' + available.map(slot =>
+            `<option value="${escapeHTML(slot.scheduled_at)}">${escapeHTML(slot.scheduled_at.slice(11))}</option>`
+          ).join("")
+        : '<option value="">No available slots on this date</option>';
+    } catch (error) {
+      slotSelect.innerHTML = '<option value="">Availability unavailable</option>';
+      errorBox.textContent = error.message;
+    }
+  }
+
+  dateInput.addEventListener("change", loadSlots);
+  loadSlots();
+
+  submitButton.addEventListener("click", async () => {
+    const scheduledAt = slotSelect.value;
+    errorBox.textContent = "";
+    if (!scheduledAt) {
+      errorBox.textContent = "Please choose an available time slot.";
       return;
     }
 
-    button.disabled = true;
+    submitButton.disabled = true;
     try {
       await REMSApi.post("/api/visits", {
         property_id: property.property_id,
-        scheduled_at: when.replace("T", " ").slice(0, 16),
-        note,
+        scheduled_at: scheduledAt,
+        note: body.querySelector("#visit-note").value.trim(),
       });
       overlay.classList.remove("on");
       alert("Visit requested. An agent will confirm shortly.");
     } catch (error) {
       errorBox.textContent = error.message;
+      await loadSlots();
     } finally {
-      button.disabled = false;
+      submitButton.disabled = false;
     }
   });
 }
