@@ -1,7 +1,7 @@
 import sqlite3
 from datetime import datetime
 
-import backend.database as db
+import backend.database as db\nfrom backend.audit import record_activity
 from flask import jsonify, request
 from flask_login import current_user
 
@@ -65,7 +65,7 @@ def create_visit():
                      "(same property, client, or agent)."
         }), 409
 
-    return jsonify(db.fetch_visit(visit_id)), 201
+    record_activity(int(current_user.id), "booked", "visit", visit_id, {"property_id": property_id, "scheduled_at": scheduled.strftime("%Y-%m-%d %H:%M")}, request.remote_addr)\n    return jsonify(db.fetch_visit(visit_id)), 201
 
 
 @bp.route("/visits/mine")
