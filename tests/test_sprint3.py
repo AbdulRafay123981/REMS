@@ -517,3 +517,20 @@ def test_property_search_supports_keywords_and_room_filters(client):
     assert client.get("/api/properties?q=missing-keyword").get_json() == []
     assert client.get("/api/properties?min_bedrooms=-1").status_code == 400
     assert client.get("/api/properties?min_bathrooms=two").status_code == 400
+
+def test_user_can_change_password_with_current_password_verification(client):
+    _login(client, "buyer@t.com")
+    assert client.patch("/api/password", json={
+        "current_password": "wrongpass", "new_password": "newpassword123",
+    }).status_code == 400
+    assert client.patch("/api/password", json={
+        "current_password": "password123", "new_password": "short",
+    }).status_code == 400
+    response = client.patch("/api/password", json={
+        "current_password": "password123", "new_password": "newpassword123",
+    })
+    assert response.status_code == 200
+    client.get("/api/logout")
+    assert client.post("/api/login", json={
+        "email": "buyer@t.com", "password": "newpassword123",
+    }).status_code == 200
