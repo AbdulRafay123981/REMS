@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Urban Key - My Properties</title>
+  <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="admin-page">
+  <header id="nav">
+    <a class="logo" href="/properties" style="text-decoration:none">Urban Key</a>
+    <div id="mid"></div><div id="who">Loading...</div>
+  </header>
+  <main class="admin-main">
+    <section class="admin-heading">
+      <div><span class="admin-eyebrow">URBAN KEY / PROPERTY WORKSPACE</span>
+        <h1>My Properties</h1>
+        <p>Submit a listing, keep its details accurate, and follow its review status.</p>
+      </div>
+    </section>
+    <section class="admin-listings">
+      <div class="listings-heading"><div><h2>Submit a Property</h2>
+        <p>Owner submissions enter review as pending. Agents can create listings for registered owners.</p></div></div>
+      <form id="property-form">
+        <div class="admin-toolbar" style="flex-wrap:wrap">
+          <label style="flex:1;min-width:220px">Property title<input name="title" required maxlength="160"></label>
+          <label style="flex:1;min-width:180px">Property type<select name="property_type" required>
+            <option value="residential">Residential</option><option value="commercial">Commercial</option>
+            <option value="industrial">Industrial</option><option value="land">Land</option><option value="other">Other</option>
+          </select></label>
+          <label style="flex:1;min-width:160px">Listing type<select name="listing_type" id="listing-type">
+            <option value="sale">For sale</option><option value="rent">For rent</option>
+          </select></label>
+          <label style="flex:1;min-width:160px">Price (PKR)<input name="price" type="number" min="0" step="any" required></label>
+          <label id="price-period-wrap" style="flex:1;min-width:160px" hidden>Rent period<select name="price_period">
+            <option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="daily">Daily</option><option value="yearly">Yearly</option>
+          </select></label>
+          <label id="owner-wrap" style="flex:1;min-width:220px" hidden>Owner user ID<input name="owner_id" type="number" min="1"></label>
+          <label style="flex:1;min-width:220px">Street address<input name="address" required></label>
+          <label style="flex:1;min-width:180px">City<input name="city" required></label>
+        </div>
+        <label>Description<textarea name="description" rows="3" style="width:100%;padding:12px;border:1px solid #dce5eb;border-radius:10px;font:inherit"></textarea></label>
+        <div id="form-message" class="admin-message" role="status"></div>
+        <button class="admin-add-btn" type="submit">Submit Listing</button>
+      </form>
+    </section>
+    <section class="admin-listings">
+      <div class="listings-heading"><div><h2>My Listings</h2><p>Only listings you own or are assigned to are shown here.</p></div></div>
+      <div id="list-message" class="admin-message" role="status"></div>
+      <div class="admin-table-wrap"><table class="admin-table">
+        <thead><tr><th>PROPERTY</th><th>LOCATION</th><th>PRICE</th><th>STATUS</th><th>UPDATE</th></tr></thead>
+        <tbody id="property-rows"><tr><td colspan="5">Loading listings...</td></tr></tbody>
+      </table></div>
+    </section>
+  </main>
+  <script src="/js/core/api.js"></script><script src="/js/core/auth.js"></script><script src="/js/my-properties.js"></script>
+</body>
+</html>
