@@ -13,6 +13,61 @@ from .properties import admin_required
 VALID_ROLES = {"admin", "agent", "buyer", "owner"}
 
 
+@bp.route("/admin/users/<int:user_id>/reset-password", methods=["PATCH"])
+@admin_required
+def admin_reset_password(user_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON body must be an object"}), 400
+
+    password = data.get("password")
+    if not isinstance(password, str) or len(password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters"}), 400
+
+    connection = db.get_connection()
+    try:
+        row = connection.execute(
+            "SELECT user_id FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        if row is None:
+            return jsonify({"error": "User not found"}), 404
+
+        connection.execute(
+            "UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
+            (generate_password_hash(password), user_id),
+        )
+
+        # Notify the user whose password was reset
+        connection.execute(
+            """
+            INSERT INTO notifications (
+                user_id, notification_type, title, message,
+                related_entity_type, related_entity_id
+            ) VALUES (?, 'system', 'Your password was reset',
+                      ?, 'user', ?)
+            """,
+            (
+                user_id,
+                "An administrator has reset your password. "
+                "If you did not request this, contact support immediately.",
+                user_id,
+            ),
+        )
+
+        connection.commit()
+    finally:
+        connection.close()
+
+    record_activity(
+        int(current_user.id),
+        "reset_password",
+        "user",
+        user_id,
+        {"reset_by_admin": True},
+        request.remote_addr,
+    )
+    return jsonify({"message": "Password reset successfully"}), 200
+
 @bp.route("/admin/users", methods=["GET"])
 @admin_required
 def list_users():

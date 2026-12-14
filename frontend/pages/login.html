@@ -46,7 +46,18 @@
               Sign In
             </button>
 
-            <a href="/forgot-password">Forgot Password?</a>
+<a href="#" id="forgot-link">Forgot Password?</a>
+<div id="forgot-box" hidden style="margin-top:14px; text-align:left;">
+  <input id="forgot-email" type="email" placeholder="Your email address"
+         style="width:100%; padding:10px 12px; border-radius:10px; border:0;
+                margin-bottom:10px; font:400 15px Lato, sans-serif;">
+  <button id="forgot-submit" type="button"
+          style="width:100%; background:var(--gold); color:var(--navy);
+                 padding:10px; border-radius:10px; font-size:16px; font-weight:700;">
+    Request Reset
+  </button>
+  <div id="forgot-msg" style="min-height:18px; font-size:13px; margin-top:8px;"></div>
+</div>
             <a href="/register">Don't have an account?</a>
           </form>
 
@@ -57,5 +68,41 @@
     <script src="/js/core/api.js"></script>
     <script src="/js/core/auth.js"></script>
     <script src="/js/login.js"></script>
+<script>
+  const forgotLink = document.querySelector("#forgot-link");
+  const forgotBox = document.querySelector("#forgot-box");
+  const forgotEmail = document.querySelector("#forgot-email");
+  const forgotSubmit = document.querySelector("#forgot-submit");
+  const forgotMsg = document.querySelector("#forgot-msg");
+
+  forgotLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    forgotBox.hidden = !forgotBox.hidden;
+    if (!forgotBox.hidden) forgotEmail.focus();
+  });
+
+  forgotSubmit.addEventListener("click", async () => {
+    const email = forgotEmail.value.trim();
+    forgotMsg.textContent = "";
+    forgotMsg.style.color = "";
+    if (!email || !email.includes("@")) {
+      forgotMsg.textContent = "Enter a valid email address.";
+      forgotMsg.style.color = "#ffb4a2";
+      return;
+    }
+    forgotSubmit.disabled = true;
+    try {
+      await REMSApi.post("/api/forgot-password", { email });
+      forgotMsg.textContent = "Request sent. An administrator has been notified.";
+      forgotMsg.style.color = "#b8e6c1";
+      forgotEmail.value = "";
+    } catch (error) {
+      forgotMsg.textContent = error.message;
+      forgotMsg.style.color = "#ffb4a2";
+    } finally {
+      forgotSubmit.disabled = false;
+    }
+  });
+</script>
   </body>
 </html>

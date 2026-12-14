@@ -2032,3 +2032,8 @@ td {
   cursor: not-allowed;
   transform: none;
 }
+
+.notif-item .notif-type-system::before {
+  content: "⚙ ";
+  margin-right: 2px;
+}

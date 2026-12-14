@@ -132,3 +132,53 @@ def change_password():
     record_activity(int(current_user.id), "changed_password", "user",
                     int(current_user.id), {"password_changed": True}, request.remote_addr)
     return jsonify({"message": "Password changed successfully"}), 200
+
+@bp.route("/forgot-password", methods=["POST"])
+def forgot_password():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Missing JSON body"}), 400
+
+    email = (data.get("email") or "").strip().lower()
+    if not email or "@" not in email or any(c.isspace() for c in email):
+        return jsonify({"error": "Please enter a valid email address"}), 400
+
+    user_data = db.fetch_user_by_email(email)
+
+    # Always return 200 to avoid leaking which emails are registered
+    if user_data is None:
+        return jsonify({"message": "If that email exists, the administrator has been notified."}), 200
+
+    connection = db.get_connection()
+    try:
+        # Notify every active admin
+        admins = connection.execute(
+            """
+            SELECT ur.user_id
+            FROM user_roles ur
+            JOIN users u ON u.user_id = ur.user_id
+            WHERE ur.role = 'admin' AND u.is_active = 1
+            """
+        ).fetchall()
+
+        for (admin_id,) in admins:
+            connection.execute(
+                """
+                INSERT INTO notifications (
+                    user_id, notification_type, title, message,
+                    related_entity_type, related_entity_id
+                ) VALUES (?, 'system', 'Password reset requested',
+                          ?, 'user', ?)
+                """,
+                (
+                    admin_id,
+                    f"{user_data['full_name']} ({email}) requested a password reset. "
+                    f"Go to User Management to set a new password for this account.",
+                    user_data["user_id"],
+                ),
+            )
+        connection.commit()
+    finally:
+        connection.close()
+
+    return jsonify({"message": "If that email exists, the administrator has been notified."}), 200

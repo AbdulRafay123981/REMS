@@ -68,7 +68,33 @@
         try { await REMSApi.patch("/api/admin/users/" + user.user_id, {is_active: !user.is_active}); say("Account status updated."); await load(); }
         catch (error) { say(error.message, true); toggle.disabled = false; }
       });
-      actionCell.append(save, toggle); row.appendChild(actionCell); table.appendChild(row);
+
+            const reset = document.createElement("button");
+      reset.className = "admin-edit-btn";
+      reset.textContent = "Reset password";
+      reset.addEventListener("click", async () => {
+        const newPass = window.prompt(
+          "Enter a new temporary password for " + user.full_name + " (min 8 characters):"
+        );
+        if (newPass === null) return;
+        if (newPass.length < 8) {
+          say("Password must be at least 8 characters.", true);
+          return;
+        }
+        reset.disabled = true;
+        try {
+          await REMSApi.patch("/api/admin/users/" + user.user_id + "/reset-password", {
+            password: newPass,
+          });
+          say("Password reset for " + user.full_name + ".");
+        } catch (error) {
+          say(error.message, true);
+        } finally {
+          reset.disabled = false;
+        }
+      });
+      actionCell.append(save, toggle, reset);
+       row.appendChild(actionCell); table.appendChild(row);
     });
   }
 
