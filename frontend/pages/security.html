@@ -1,1 +1,61 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Urban Key - Account Security</title><link rel="stylesheet" href="/css/style.css"></head><body class="admin-page"><header id="nav"><a class="logo" href="/properties" style="text-decoration:none">Urban Key</a><div id="mid"></div><div id="who">Loading...</div></header><main class="admin-main"><section class="admin-heading"><div><span class="admin-eyebrow">URBAN KEY / ACCOUNT</span><h1>Account Security</h1><p>Change your password securely.</p></div></section><section class="admin-listings"><form id="password-form"><label>Current password<input name="current_password" type="password" autocomplete="current-password" required></label><label>New password<input name="new_password" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirm new password<input name="confirm_password" type="password" minlength="8" autocomplete="new-password" required></label><div id="password-message" class="admin-message" role="status"></div><button class="admin-add-btn" type="submit">Update Password</button></form></section></main><script src="/js/core/api.js"></script><script src="/js/core/auth.js"></script><script src="/js/security.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Urban Key - Account Security</title>
+  <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="nav">
+    <a class="logo" href="/properties" style="text-decoration:none">Urban Key</a>
+    <div id="mid"></div>
+    <div id="who">Loading...</div>
+  </header>
+
+  <main class="profile-page">
+    <div class="profile-container">
+      <span class="property-type">ACCOUNT</span>
+      <h1>Account Security</h1>
+      <p class="detail-location">
+        Change your password to keep your account secure.
+      </p>
+
+      <form id="password-form" class="site-form">
+        <div class="form-field">
+          <label for="current_password">Current password</label>
+          <input id="current_password" name="current_password" type="password"
+            autocomplete="current-password" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="new_password">New password</label>
+            <input id="new_password" name="new_password" type="password"
+              minlength="8" autocomplete="new-password" required
+              placeholder="Minimum 8 characters">
+          </div>
+
+          <div class="form-field">
+            <label for="confirm_password">Confirm new password</label>
+            <input id="confirm_password" name="confirm_password" type="password"
+              minlength="8" autocomplete="new-password" required
+              placeholder="Re-enter new password">
+          </div>
+        </div>
+
+        <div id="password-message" class="form-message" role="status"></div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script src="/js/core/api.js"></script>
+  <script src="/js/core/auth.js"></script>
+  <script src="/js/security.js"></script>
+</body>
+</html>
