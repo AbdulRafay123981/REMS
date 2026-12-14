@@ -899,11 +899,6 @@ def get_buyer_inquiries(client_id):
     finally:
         connection.close()
         
-if __name__ == "__main__":
-    db_init()
-    print(fetch_table("properties"))
-
-
 def list_admin_inquiries():
     connection = get_connection()
     connection.row_factory = sqlite3.Row
@@ -1206,3 +1201,7 @@ def delete_property_image(image_id, property_id):
         return cursor.rowcount > 0
     finally:
         connection.close()
+
+if __name__ == "__main__":
+    db_init()
+    print(fetch_table("properties"))

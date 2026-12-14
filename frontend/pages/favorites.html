@@ -24,45 +24,43 @@
 
   <script src="/js/core/api.js"></script>
   <script src="/js/core/auth.js"></script>
-  <script>
+    <script>
     const list = document.querySelector("#list");
-    
-    // Simple helper to render property cards
     const money = (amount) => "Rs. " + Number(amount).toLocaleString("en-PK");
+    const escapeHTML = (value) =>
+      String(value ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[c]);
+
+    function propertyImage(p) {
+      const img = p.cover_image || p.images?.[0]?.image_path;
+      return img ? (img.startsWith("/") ? img : "/" + img) : "/images/green-house.jpg";
+    }
 
     async function loadFavorites() {
       try {
-        const user = await REMSAuth.refresh();
-        if (!user) {
-          window.location.assign("/login");
-          return;
-        }
-        
         const favorites = await REMSApi.get("/api/favorites");
-        
         if (favorites.length === 0) {
           list.innerHTML = "<p>You haven't saved any properties yet.</p>";
           return;
         }
-
         list.innerHTML = favorites.map(p => `
           <a class="pc" href="/property/${p.property_id}">
             <div class="im">
-              <img src="/images/green-house.jpg" alt="${p.title}">
+              <img src="${escapeHTML(propertyImage(p))}" alt="${escapeHTML(p.title)}">
             </div>
             <div class="tx">
-              <h4>${p.title}</h4>
+              <h4>${escapeHTML(p.title)}</h4>
               <p class="pr">${money(p.price)}</p>
-              <p>${p.address}, ${p.city}</p>
+              <p>${escapeHTML(p.address)}, ${escapeHTML(p.city)}</p>
             </div>
           </a>
         `).join("");
-        
       } catch (error) {
-        list.innerHTML = `<p style="color:red">Error loading favorites: ${error.message}</p>`;
+        list.innerHTML = `<p style="color:red">Error loading favorites: ${escapeHTML(error.message)}</p>`;
       }
     }
-    
+
     loadFavorites();
   </script>
 </body>

@@ -1797,3 +1797,122 @@ td {
     white-space: nowrap;
   }
 }
+
+/* =====================================================
+   AGENT DIRECTORY
+   ===================================================== */
+
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.agent-card {
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 4px 14px rgba(15, 42, 68, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.agent-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 22px rgba(15, 42, 68, 0.09);
+}
+
+.agent-card h2 {
+  margin: 8px 0 12px;
+  font: 400 24px/1.2 "Italiana", Georgia, serif;
+  color: var(--navy);
+}
+
+.agent-card p {
+  margin: 6px 0;
+  color: #43586a;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.agent-card a {
+  color: var(--teal);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.agent-card a:hover {
+  text-decoration: underline;
+}
+
+.fav-btn {
+  background: #fff;
+  border: 2px solid #edf1f4;
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 24px;
+  transition: all 0.2s ease;
+}
+
+.fav-btn:hover {
+  border-color: #ffcdd2;
+  transform: scale(1.08);
+}
+
+.fav-btn.saved {
+  background: #ffebee;
+  border-color: #ffcdd2;
+}
+
+/* =====================================================
+   AGENT DIRECTORY
+   ===================================================== */
+
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.agent-card {
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 4px 14px rgba(15, 42, 68, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.agent-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 22px rgba(15, 42, 68, 0.09);
+}
+
+.agent-card h2 {
+  margin: 8px 0 12px;
+  font: 400 24px/1.2 "Italiana", Georgia, serif;
+  color: var(--navy);
+}
+
+.agent-card p {
+  margin: 6px 0;
+  color: #43586a;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.agent-card a {
+  color: var(--teal);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.agent-card a:hover {
+  text-decoration: underline;
+}

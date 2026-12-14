@@ -23,17 +23,17 @@ def seed():
     "transactions",
     "inquiries",
     "applications",
-    "visit_reminders",   # new
+    "visit_reminders",
     "visits",
     "agent_assignments",
     "property_features",
     "property_images",
     "properties",
     "client_profiles",
-    "agent_profiles",    # new
+    "agent_profiles",
     "user_roles",
     "users",
-   ]
+    ]
     for table in tables:
         conn.execute(f"DELETE FROM {table}")
     pw_hash = generate_password_hash("password123")

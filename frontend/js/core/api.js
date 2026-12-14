@@ -1,5 +1,5 @@
 (() => {
-  async function request(url, options = {}) {
+    async function request(url, options = {}) {
     const response = await fetch(url, {
       ...options,
       headers: {
@@ -8,7 +8,19 @@
       },
     });
 
-    const data = await response.json();
+    const contentType = response.headers.get("content-type") || "";
+    let data;
+    if (contentType.includes("application/json")) {
+      data = await response.json();
+    } else {
+      // Server returned HTML (usually a 500 traceback page in debug mode)
+      const text = await response.text();
+      throw new Error(
+        response.ok
+          ? "Unexpected non-JSON response"
+          : `Server error (${response.status}) — check the Flask terminal`
+      );
+    }
 
     if (!response.ok) {
       throw new Error(data.error || `Request failed: ${response.status}`);
@@ -16,7 +28,7 @@
 
     return data;
   }
-
+  
   window.REMSApi = {
     get: (url) => request(url),
 

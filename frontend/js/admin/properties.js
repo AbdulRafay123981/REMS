@@ -404,9 +404,6 @@
         data.owner_id = Number(formData.get("owner_id"));
       }
 
-      submitButton.disabled = true;
-      errorBox.textContent = "";
-
             submitButton.disabled = true;
       errorBox.textContent = "";
 

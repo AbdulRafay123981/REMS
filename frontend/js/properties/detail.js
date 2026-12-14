@@ -76,7 +76,7 @@ function renderProperty(property) {
               <h1>${escapeHTML(property.title)}</h1>
               <p class="detail-location">${escapeHTML(location || "Location not specified")}</p>
             </div>
-            <button id="fav-btn" style="background: #fff; border: 2px solid #edf1f4; border-radius: 50%; width: 50px; height: 50px; display: grid; place-items: center; cursor: pointer; font-size: 24px; transition: 0.2s;">❤️</button>
+            <button id="fav-btn" class="fav-btn" aria-label="Save to favorites">❤️</button>
           </div>
           <div class="detail-price">${priceLabel}</div>
         </div>
@@ -126,27 +126,19 @@ function renderProperty(property) {
   detail.querySelector("#schedule-visit").addEventListener("click", () => openScheduleVisit(property));
   detail.querySelector("#apply-property").addEventListener("click", () => openApplicationModal(property));
 
-  // Handle Favorites (Corrected placement)
+  // Favorites
   const favBtn = detail.querySelector("#fav-btn");
   if (favBtn) {
     REMSApi.get("/api/favorites").then(favs => {
-      const isFav = favs.some(f => f.property_id === property.property_id);
-      if (isFav) {
-        favBtn.style.background = "#ffebee";
-        favBtn.style.borderColor = "#ffcdd2";
+      if (favs.some(f => f.property_id === property.property_id)) {
+        favBtn.classList.add("saved");
       }
     }).catch(() => {});
 
     favBtn.addEventListener("click", async () => {
       try {
         const res = await REMSApi.post(`/api/favorites/${property.property_id}`, {});
-        if (res.saved) {
-          favBtn.style.background = "#ffebee";
-          favBtn.style.borderColor = "#ffcdd2";
-        } else {
-          favBtn.style.background = "#fff";
-          favBtn.style.borderColor = "#edf1f4";
-        }
+        favBtn.classList.toggle("saved", res.saved);
       } catch (error) {
         alert("Could not save favorite: " + error.message);
       }
@@ -259,7 +251,7 @@ function openInquiryModal(property) {
 
   body.innerHTML = `
     <h3>Contact Agent</h3>
-    <p style="color:#cbd5e1; margin-bottom: 15px;">Regarding: ${property.title}</p>
+    <p style="color:#cbd5e1; margin-bottom: 15px;">Regarding: ${escapeHTML(property.title)}</p>
     <label>Your Message</label>
     <textarea id="inquiry-msg" rows="4" placeholder="I am interested in this property..."></textarea>
     <div class="err" id="inquiry-error"></div>
@@ -298,8 +290,6 @@ function openInquiryModal(property) {
     }
   });
 }
-
-loadProperty();
 
 function openApplicationModal(property) {
   const overlay = document.querySelector("#ov");
@@ -352,3 +342,5 @@ function openApplicationModal(property) {
     }
   });
 }
+
+loadProperty();
