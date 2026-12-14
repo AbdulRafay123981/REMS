@@ -1682,3 +1682,118 @@ td {
   gap: 10px;
   height: 100%;
 }
+/* =====================================================
+   NAV: ACCOUNT MENU + RESPONSIVE PILLS
+   ===================================================== */
+
+.who-menu {
+  background: #fff;
+  border: 1px solid #dce5eb;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 42, 68, 0.16);
+  min-width: 220px;
+  padding: 6px 0;
+  z-index: 1000;
+  font-family: "Manrope", "Lato", sans-serif;
+}
+
+.who-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 11px 18px;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.who-menu-item:hover {
+  background: #f0f4f8;
+}
+
+.who-menu-item.act {
+  background: #e8f4f1;
+  color: var(--teal);
+}
+
+.who-menu-logout {
+  color: #c0503a;
+  border-top: 1px solid #edf1f4;
+  margin-top: 4px;
+  padding-top: 14px;
+  font-weight: 700;
+}
+
+.who-menu-logout:hover {
+  background: #fbecea;
+}
+
+/* Bell pill */
+.notif-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Override the old absolute positioning on the notif dropdown — JS now
+   positions it relative to the bell with position: fixed */
+.notif-dropdown {
+  position: fixed;
+  top: 0;
+  right: auto;
+  left: 0;
+}
+
+/* Mobile: pills become a horizontally scrollable second row */
+@media (max-width: 900px) {
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 56px;
+  }
+
+  .logo {
+    border-radius: 0;
+    height: 56px;
+    padding: 0 16px;
+    font-size: 20px;
+  }
+
+  #who {
+    height: 56px;
+    padding: 0 16px;
+    border-radius: 0;
+    font-size: 13px;
+    max-width: 45vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #mid {
+    flex-basis: 100%;
+    order: 3;
+    padding: 8px 12px;
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.12);
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  #mid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}

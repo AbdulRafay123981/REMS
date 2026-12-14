@@ -4,23 +4,37 @@
 
   if (!who || !nav) return;
 
-  let logoutButton = null;
   let notifButton = null;
   let notifDropdown = null;
+  let whoMenu = null;
 
-  function initDropdown() {
+  // ---------- outside-click handling (shared) ----------
+  document.addEventListener("click", (e) => {
+    if (notifDropdown && !notifDropdown.hidden && !notifDropdown.contains(e.target) && e.target !== notifButton) {
+      notifDropdown.hidden = true;
+    }
+    if (whoMenu && !whoMenu.hidden && !whoMenu.contains(e.target) && e.target !== who) {
+      whoMenu.hidden = true;
+    }
+  });
+
+  function positionMenu(menu, trigger, width) {
+    const rect = trigger.getBoundingClientRect();
+    menu.style.position = "fixed";
+    menu.style.top = (rect.bottom + 6) + "px";
+    const leftPos = rect.right - width;
+    menu.style.left = Math.max(8, Math.min(leftPos, window.innerWidth - width - 8)) + "px";
+    menu.style.right = "auto";
+  }
+
+  // ---------- notifications ----------
+  function initNotifDropdown() {
     if (notifDropdown) return;
     notifDropdown = document.createElement("div");
     notifDropdown.id = "notif-dropdown";
     notifDropdown.className = "notif-dropdown";
     notifDropdown.hidden = true;
     document.body.appendChild(notifDropdown);
-
-    document.addEventListener("click", (e) => {
-      if (!notifDropdown.hidden && !notifDropdown.contains(e.target) && e.target !== notifButton) {
-        notifDropdown.hidden = true;
-      }
-    });
   }
 
   async function updateBadge() {
@@ -31,7 +45,7 @@
       const badge = notifButton.querySelector(".notif-badge");
       badge.hidden = unread === 0;
       if (unread > 0) badge.textContent = unread;
-    } catch (e) { }
+    } catch (e) { /* not signed in */ }
   }
 
   async function loadNotifications() {
@@ -43,12 +57,12 @@
         return;
       }
       notifDropdown.innerHTML = notes.map((n) => `
-          <div class="notif-item ${n.is_read ? "read" : "unread"}">
-            <strong>${n.title}</strong>
-            <p>${n.message}</p>
-            <small>${new Date(n.created_at + "Z").toLocaleString()}</small>
-          </div>
-        `).join("");
+        <div class="notif-item ${n.is_read ? "read" : "unread"}">
+          <strong>${n.title}</strong>
+          <p>${n.message}</p>
+          <small>${new Date(n.created_at + "Z").toLocaleString()}</small>
+        </div>
+      `).join("");
       await REMSApi.patch("/api/notifications/read", {});
       updateBadge();
     } catch (error) {
@@ -56,96 +70,162 @@
     }
   }
 
+  // ---------- who menu ----------
+  function buildWhoMenu(items) {
+    if (whoMenu) whoMenu.remove();
+    whoMenu = document.createElement("div");
+    whoMenu.id = "who-menu";
+    whoMenu.className = "who-menu";
+    whoMenu.hidden = true;
+
+    items.forEach((item) => {
+      if (item.action === "logout") {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "who-menu-item who-menu-logout";
+        btn.textContent = item.label;
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          await REMSApi.get("/api/logout");
+          window.location.assign("/");
+        });
+        whoMenu.appendChild(btn);
+      } else {
+        const link = document.createElement("a");
+        link.className = "who-menu-item" + (window.location.pathname === item.href ? " act" : "");
+        link.href = item.href;
+        link.textContent = item.label;
+        whoMenu.appendChild(link);
+      }
+    });
+
+    document.body.appendChild(whoMenu);
+
+    who.style.cursor = "pointer";
+    who.onclick = (e) => {
+      e.stopPropagation();
+      whoMenu.hidden = !whoMenu.hidden;
+      if (!whoMenu.hidden) positionMenu(whoMenu, who, 220);
+    };
+  }
+
+  // ---------- build nav per role ----------
   function buildNav(user) {
-    nav.innerHTML = ""; // Clear existing links
+    nav.innerHTML = "";
     const path = window.location.pathname;
-    const isActive = (route) => path === route ? "act" : "";
+    const isActive = (route) => (path === route ? "act" : "");
 
-    // 1. Build Links based on Role
+    let primary = [];
+    let accountItems = [];
+
     if (user.roles.includes("admin")) {
-      nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Dashboard</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">Applications</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/reports")}" href="/reports">Reports</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/admin/users")}" href="/admin/users">Users</a>`;
+      primary = [
+        { label: "Dashboard", href: "/admin/properties" },
+        { label: "View Listings", href: "/properties" },
+        { label: "Applications", href: "/applications" },
+        { label: "Reports", href: "/reports" },
+        { label: "Users", href: "/admin/users" },
+      ];
+      accountItems = [
+        { label: "Invoices & Payments", href: "/invoices" },
+        { label: "Security", href: "/security" },
+      ];
     } else if (user.roles.includes("agent")) {
-      nav.innerHTML += `<a class="pill ${isActive("/my-properties")}" href="/my-properties">My Properties</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/agent/profile")}" href="/agent/profile">Professional Profile</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/admin/properties")}" href="/admin/properties">Agent Portal</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">View Listings</a>`;
-    }  else {
-      // Buyers / Owners
+      primary = [
+        { label: "My Properties", href: "/my-properties" },
+        { label: "Agent Portal", href: "/admin/properties" },
+        { label: "View Listings", href: "/properties" },
+      ];
+      accountItems = [
+        { label: "Professional Profile", href: "/agent/profile" },
+        { label: "Invoices & Payments", href: "/invoices" },
+        { label: "Security", href: "/security" },
+      ];
+    } else {
+      // buyer or owner
       if (user.roles.includes("owner")) {
-        nav.innerHTML += `<a class="pill ${isActive("/my-properties")}" href="/my-properties">My Properties</a>`;
+        primary.push({ label: "My Properties", href: "/my-properties" });
       }
-      nav.innerHTML += `<a class="pill ${isActive("/properties")}" href="/properties">Find a Home</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/agents")}" href="/agents">Our Agents</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/favorites")}" href="/favorites">My Favorites ❤️</a>`;
-      nav.innerHTML += `<a class="pill ${isActive("/inbox")}" href="/inbox">Inbox 📬</a>`;
+      primary.push(
+        { label: "Find a Home", href: "/properties" },
+        { label: "Our Agents", href: "/agents" },
+        { label: "Favorites ❤️", href: "/favorites" },
+        { label: "Inbox 📬", href: "/inbox" },
+      );
       if (user.roles.includes("buyer")) {
-        nav.innerHTML += `<a class="pill ${isActive("/applications")}" href="/applications">My Applications</a>`;
+        accountItems.push({ label: "My Applications", href: "/applications" });
       }
-      nav.innerHTML += `<a class="pill ${isActive("/profile")}" href="/profile">My Profile</a>`;
+      accountItems.push(
+        { label: "My Profile", href: "/profile" },
+        { label: "Invoices & Payments", href: "/invoices" },
+        { label: "Security", href: "/security" },
+      );
     }
-    // ... rest of the function (Bell, Logout)
-    // Billing is available to every signed-in role.
-    nav.innerHTML += `<a class="pill ${isActive("/invoices")}" href="/invoices">Invoices & Payments</a>`;
-    nav.innerHTML += `<a class="pill ${isActive("/security")}" href="/security">Security</a>`;
 
-    // 2. Add Notification Bell
+    primary.forEach((item) => {
+      const a = document.createElement("a");
+      a.className = `pill ${isActive(item.href)}`;
+      a.href = item.href;
+      a.textContent = item.label;
+      nav.appendChild(a);
+    });
+
+    // Bell — create once, re-append every build (fixes "disappears on re-render")
     if (!notifButton) {
-      initDropdown();
+      initNotifDropdown();
       notifButton = document.createElement("button");
       notifButton.type = "button";
-      notifButton.className = "pill";
+      notifButton.className = "pill notif-trigger";
       notifButton.innerHTML = `🔔 <span class="notif-badge" hidden>0</span>`;
-      notifButton.style.position = "relative";
       notifButton.addEventListener("click", (e) => {
         e.stopPropagation();
         notifDropdown.hidden = !notifDropdown.hidden;
-        if (!notifDropdown.hidden) loadNotifications();
+        if (!notifDropdown.hidden) {
+          positionMenu(notifDropdown, notifButton, 320);
+          loadNotifications();
+        }
       });
-      nav.appendChild(notifButton);
-      updateBadge();
     }
+    nav.appendChild(notifButton);
+    updateBadge();
 
-    // 3. Add Logout Button
-    if (!logoutButton) {
-      logoutButton = document.createElement("button");
-      logoutButton.type = "button";
-      logoutButton.className = "pill";
-      logoutButton.textContent = "Logout";
-      logoutButton.addEventListener("click", async () => {
-        logoutButton.disabled = true;
-        await REMSApi.get("/api/logout");
-        window.location.assign("/");
-      });
-      nav.appendChild(logoutButton);
-    }
+    // Who -> account dropdown
+    who.textContent = user.name + " ▾";
+    who.title = user.email;
+    buildWhoMenu([...accountItems, { label: "Logout", action: "logout" }]);
   }
 
   function buildGuestNav() {
-    nav.innerHTML = `
-      <a class="pill ${window.location.pathname === "/properties" ? "act" : ""}" href="/properties">Properties</a>
-      <a class="pill ${window.location.pathname === "/login" ? "act" : ""}" href="/login">Sign In</a>
-      <a class="pill ${window.location.pathname === "/register" ? "act" : ""}" href="/register">Sign Up</a>
-    `;
-    logoutButton?.remove();
+    nav.innerHTML = "";
+    [
+      { label: "Properties", href: "/properties" },
+      { label: "Sign In", href: "/login" },
+      { label: "Sign Up", href: "/register" },
+    ].forEach((item) => {
+      const a = document.createElement("a");
+      a.className = `pill ${window.location.pathname === item.href ? "act" : ""}`;
+      a.href = item.href;
+      a.textContent = item.label;
+      nav.appendChild(a);
+    });
     notifButton?.remove();
     if (notifDropdown) notifDropdown.remove();
-    logoutButton = null;
+    if (whoMenu) whoMenu.remove();
     notifButton = null;
     notifDropdown = null;
+    whoMenu = null;
+    who.textContent = "Visitor";
+    who.title = "Browse as a visitor";
+    who.onclick = null;
+    who.style.cursor = "";
   }
 
   async function refresh() {
     try {
       const user = await REMSApi.get("/api/me");
-      who.textContent = user.name;
       buildNav(user);
       return user;
     } catch (error) {
-      who.textContent = "Visitor";
       buildGuestNav();
       return null;
     }
