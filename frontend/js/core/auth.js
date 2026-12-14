@@ -130,10 +130,11 @@
         { label: "Invoices & Payments", href: "/invoices" },
         { label: "Security", href: "/security" },
       ];
-    } else if (user.roles.includes("agent")) {
+       } else if (user.roles.includes("agent")) {
       primary = [
         { label: "My Properties", href: "/my-properties" },
         { label: "Agent Portal", href: "/admin/properties" },
+        { label: "Applications", href: "/applications" },
         { label: "View Listings", href: "/properties" },
       ];
       accountItems = [
